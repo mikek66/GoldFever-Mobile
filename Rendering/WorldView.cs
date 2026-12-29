@@ -1,0 +1,154 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using GoldFever.Core;
+using GoldFever.Gameplay;
+using GoldFever.Input;
+
+namespace GoldFever.Rendering;
+
+/// <summary>
+/// The game surface: the camera, the viewport and the on-screen joystick. On the desktop this was a
+/// WPF <c>FrameworkElement</c>; here the same partial class is driven by the Android view, which
+/// hands it a canvas and the touch positions. All the painting lives in the other partials
+/// (sky, props, entities, buildings, elevators, post fx, world art) and is shared verbatim.
+/// </summary>
+public sealed partial class WorldView
+{
+    private const double JoystickDeadZone = 0.16;
+
+    /// <summary>One dp: the HUD and the joystick scale their sizes with the screen density.</summary>
+    public static double UiScale { get; set; } = 1;
+
+    private readonly Game _game;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    private Point _joyPointer;
+    private bool _joyDragging;
+
+    public WorldView(Game game)
+    {
+        _game = game;
+        _joyPointer = JoystickCenter;
+    }
+
+    /// <summary>Collects the on-screen controls; set by the host.</summary>
+    public TouchInput? Input { get; set; }
+
+    public double Zoom { get; private set; } = 1;
+    public double ViewW { get; private set; }
+    public double ViewH { get; private set; }
+
+    /// <summary>Size of the drawable area in pixels (the phone's screen, or the window).</summary>
+    public double ActualWidth { get; private set; }
+    public double ActualHeight { get; private set; }
+
+    public double ElapsedSeconds => _clock.Elapsed.TotalSeconds;
+
+    /// <summary>
+    /// The visible world is a fixed number of tiles tall, exactly like the desktop window: the zoom
+    /// is derived from the screen height, so a phone and a monitor show the miner at the same size
+    /// in tiles and the mine scrolls the same way on both.
+    /// </summary>
+    public void SetViewport(double width, double height)
+    {
+        ActualWidth = Math.Max(1, width);
+        ActualHeight = Math.Max(1, height);
+        UpdateViewport();
+        _joyPointer = JoystickCenter;
+    }
+
+    private void UpdateViewport()
+    {
+        double h = Math.Max(1, ActualHeight);
+        double w = Math.Max(1, ActualWidth);
+        Zoom = h / (C.VisibleTilesY * C.TS);
+        ViewW = w / Zoom;
+        ViewH = h / Zoom;
+        _game.ViewW = ViewW;
+        _game.ViewH = ViewH;
+    }
+
+    /// <summary>Turns a screen (pixel) position into world pixels, for aiming and taps.</summary>
+    public (double x, double y) ScreenToWorld(Point p)
+        => (_game.CamX + (p.X - ActualWidth * 0.5) / Zoom, _game.CamY + (p.Y - ActualHeight * 0.5) / Zoom);
+
+    /// <summary>Paints the world; the host calls this from the Android view's OnDraw.</summary>
+    public void Draw(DrawingContext dc)
+    {
+        if (ActualWidth < 4 || ActualHeight < 4) return;
+        OnRender(dc);
+    }
+
+    // ------------------------------------------------------------------ the joystick
+
+    private double JoystickRadius => 62 * UiScale;
+
+    /// <summary>
+    /// Centre of the thumbstick: bottom-left, but clear of the screen edges — the bottom strip and
+    /// the left edge belong to the system's gesture navigation, so the stick sits inside them.
+    /// </summary>
+    public Point JoystickCenter => new(JoystickRadius + 56 * UiScale,
+        Math.Max(JoystickRadius + 56 * UiScale, ActualHeight - JoystickRadius - 58 * UiScale));
+
+    public bool JoystickDragging => _joyDragging;
+
+    /// <summary>Knob position in screen pixels, clamped to the ring.</summary>
+    public Point JoystickKnobScreen
+    {
+        get
+        {
+            Point center = JoystickCenter;
+            double x = C.Clamp(_joyPointer.X, center.X - JoystickRadius, center.X + JoystickRadius);
+            double y = C.Clamp(_joyPointer.Y, center.Y - JoystickRadius, center.Y + JoystickRadius);
+            return new Point(x, y);
+        }
+    }
+
+    /// <summary>True when a touch at this screen position belongs to the joystick.</summary>
+    public bool JoystickHitArea(double x, double y)
+    {
+        Point center = JoystickCenter;
+        double dx = x - center.X, dy = y - center.Y;
+        double reach = JoystickRadius + 40 * UiScale;
+        return dx * dx + dy * dy <= reach * reach;
+    }
+
+    public void JoystickDown(double x, double y)
+    {
+        _joyDragging = true;
+        UpdateJoystick(new Point(x, y));
+    }
+
+    public void JoystickMove(double x, double y)
+    {
+        if (_joyDragging) UpdateJoystick(new Point(x, y));
+    }
+
+    public void JoystickUp()
+    {
+        _joyDragging = false;
+        _joyPointer = JoystickCenter;
+        if (Input == null) return;
+        Input.VJoyActive = false;
+        Input.VJoyX = 0;
+        Input.VJoyY = 0;
+    }
+
+    private void UpdateJoystick(Point p)
+    {
+        _joyPointer = p;
+        if (Input == null) return;
+        Point center = JoystickCenter;
+        Vector delta = p - center;
+        // full speed is reached a little before the ring's edge, so a thumb never has to be dragged
+        // right out to the rim just to walk at a decent pace
+        double travel = JoystickRadius * 0.72;
+        Input.VJoyX = C.Clamp(delta.X / travel, -1, 1);
+        // the stick reads like the keyboard's S / Down arrow when it is pushed down the screen:
+        // InputState.MoveY is positive downwards, which is what climbing down a ladder, crawling
+        // and swinging the pickaxe at the floor all key off
+        Input.VJoyY = C.Clamp(delta.Y / travel, -1, 1);
+        Input.VJoyActive = Math.Abs(Input.VJoyX) > JoystickDeadZone || Math.Abs(Input.VJoyY) > JoystickDeadZone;
+    }
+}

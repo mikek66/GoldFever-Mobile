@@ -1,0 +1,79 @@
+# Build outputs and intermediate files
+bin/
+obj/
+out/
+artifacts/
+PublishProfiles/
+
+# Visual Studio, Rider, and VS Code local state
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# NuGet packages and lockfiles
+packages/
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+packages.lock.json
+
+# Test results and code coverage
+TestResults/
+BenchmarkDotNet.Artifacts/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# Auto-generated files (EF Core, Designers, Razor/Blazor)
+*.Designer.cs
+*.g.cs
+*.g.i.cs
+*.AssemblyInfo.cs
+Migrations/*.Designer.cs
+**/wwwroot/lib/
+**/wwwroot/css/*.min.css
+**/wwwroot/js/*.min.js
+
+# Delphi compiled files
+*.dcu
+*.dcp
+*.dcpil
+*.bpl
+*.exe
+*.dll
+*.map
+*.tds
+*.jdbg
+*.obj
+*.lib
+*.rsm
+*.zip
+*.7z
+*.$*
+*.identcache
+*.local
+*.~*
+
+# Delphi build output
+[Ww]in32/
+[Ww]in64/
+[Dd]ebug/
+[Rr]elease/
+
+# Backup files
+*.bak
+*.tmp
+
+# Local databases, logs, and secrets
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.log
+appsettings.Development.json

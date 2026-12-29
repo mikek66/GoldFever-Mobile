@@ -1,0 +1,321 @@
+using RectF = Android.Graphics.RectF;
+using GoldFever.Audio;
+using GoldFever.Core;
+using GoldFever.Gameplay;
+using GoldFever.Input;
+using GoldFever.Rendering;
+using GoldFever.World;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace GoldFever;
+
+/// <summary>
+/// The Android game: it owns the same <see cref="Gameplay.Game"/> the desktop window owns, drives it
+/// from the phone's touch controls and paints it with the shared renderer. Everything the desktop
+/// does in XAML — the title screen, the pause card, the trading post, the shelter, the three save
+/// slots and the HUD — is drawn straight onto the game canvas here, in the same gold art style, with
+/// big touch targets instead of menus.
+/// </summary>
+public sealed partial class GoldFeverGame
+{
+    public readonly Game Game = new();
+    public readonly TouchInput Input = new();
+    public readonly WorldView View;
+    public readonly Minimap Map = new();
+
+    /// <summary>The mixer; created once the assets are unpacked.</summary>
+    public AudioEngine Audio { get; private set; } = null!;
+
+    /// <summary>Screen size in pixels and the dp scale (sizes in the UI are written in dp).</summary>
+    public double Width { get; private set; }
+    public double Height { get; private set; }
+    public double Ui { get; private set; } = 1;
+
+    /// <summary>The screen a help card returns to.</summary>
+    public ScreenState HelpReturn = ScreenState.MainMenu;
+
+    // ---- save slots ----
+    public int ActiveSlot { get; set; }
+    private ulong _slotSignature;
+    private bool _slotSaveMode;
+    private ScreenState _slotReturn = ScreenState.MainMenu;
+
+    // ---- touch ----
+    /// <summary>
+    /// The touch targets of the frame being drawn, kept in draw order: the last one painted under a
+    /// finger wins, so a card covers the HUD behind it, and the same action may appear in several
+    /// places (the pack row and the shelf both sell bread).
+    /// </summary>
+    private readonly List<KeyValuePair<string, RectF>> _hits = new();
+    private readonly Dictionary<int, string> _touches = new();
+
+    /// <summary>False while the HUD behind an open card is painted: there it is scenery, not a target.</summary>
+    private bool _hitsEnabled = true;
+
+    /// <summary>The part of the screen a card's targets may live in while its list is scrolled.</summary>
+    private Rect? _hitClip;
+
+    // ---- the trading post's scrolling list ----
+    private int _dragPointer = -1;
+    private bool _dragMoved;
+    private double _dragY = -1, _dragStartScroll;
+    private double _storeScroll, _storeScrollMax;
+    private Rect _storeList = default;                  // the scrollable strip of the card, in pixels
+
+    // ---- cosmetics ----
+    private BitmapImage? _artwork;
+    private double _time;
+    private double _lastMapSync;
+    private string _toastText = "";
+
+    public GoldFeverGame()
+    {
+        View = new WorldView(Game) { Input = Input };
+    }
+
+    // ------------------------------------------------------------------ lifecycle
+
+    /// <summary>Loads the artwork, opens the sound and puts the title screen up.</summary>
+    public void Start(double uiScale)
+    {
+        Ui = Math.Max(0.6, uiScale);
+        WorldView.UiScale = Ui;
+
+        SpriteAtlas.Load(AppStorage.AssetDir);
+        _artwork = LoadArtwork("GoldFeverIcon.jpeg");
+
+        Audio = new AudioEngine();
+        SoundSettings.Load(Audio);
+
+        Game.ScreenChanged += OnScreenChanged;
+        Game.NewGame();
+        Game.SetScreen(ScreenState.MainMenu);
+    }
+
+    private static BitmapImage? LoadArtwork(string fileName)
+    {
+        try
+        {
+            string path = Path.Combine(SpriteAtlas.AssetsDir, fileName);
+            if (!File.Exists(path)) return null;
+            BitmapImage image = new() { CacheOption = BitmapCacheOption.OnLoad };
+            using (FileStream fs = File.OpenRead(path))
+            {
+                image.BeginInit();
+                image.StreamSource = fs;
+                image.EndInit();
+            }
+            image.Freeze();
+            return image;
+        }
+        catch (Exception)
+        {
+            return null;   // the title just runs without its picture
+        }
+    }
+
+    public void Resize(double width, double height)
+    {
+        Width = Math.Max(1, width);
+        Height = Math.Max(1, height);
+        View.SetViewport(Width, Height);
+    }
+
+    /// <summary>Advances the simulation and the fog-of-war map.</summary>
+    public void Update(double dt)
+    {
+        if (Game.World == null) return;
+        _time += dt;
+
+        InputState state = Input.Sample(Game.Miner.X, Game.Miner.CenterY, View.ScreenToWorld);
+
+        // the pause card is the phone's back gesture and its on-screen pause button alike
+        if (state.PausePressed && Game.Screen is ScreenState.Playing or ScreenState.Paused)
+            Game.TogglePause();
+
+        Game.Update(dt, state);
+        _toastText = Game.ToastTimer > 0 ? Game.Toast : "";
+
+        // the minimap only follows the miner, so a handful of charts a second are plenty
+        if (_time - _lastMapSync > 0.1)
+        {
+            _lastMapSync = _time;
+            Map.Sync(Game.World, Game.Miner.X, Game.Miner.CenterY);
+        }
+    }
+
+    /// <summary>The Android back button: it closes whatever card is open before it leaves the game.</summary>
+    public void Back()
+    {
+        switch (Game.Screen)
+        {
+            case ScreenState.Playing: Game.TogglePause(); break;
+            case ScreenState.Paused:
+            case ScreenState.Store:
+            case ScreenState.Shelter: Game.ClosePanel(); break;
+            case ScreenState.Help: Game.SetScreen(HelpReturn); break;
+            case ScreenState.Slots: Game.SetScreen(_slotReturn); break;
+        }
+    }
+
+    private void OnScreenChanged()
+    {
+        Android.Util.Log.Info("GoldFever", $"screen -> {Game.Screen} (day {Game.Day}, ${Game.Cash}, {Game.DepthFeet} ft)");
+        Input.Reset();
+        View.JoystickUp();
+        _touches.Clear();
+        _dragPointer = -1;
+        _dragY = -1;
+        _dragMoved = false;
+        if (Game.Screen == ScreenState.Store)
+        {
+            _storeScroll = 0;
+            _storeScrollMax = 0;
+        }
+        SaveSoundSettings();
+    }
+
+    // ------------------------------------------------------------------ saving
+
+    /// <summary>True when the shift has changed since its slot was written (something dug, bought...).</summary>
+    public bool ShiftMovedOn => ActiveSlot >= 1 && _slotSignature != SaveGame.ProgressSignature(Game);
+
+    private void OpenSlots(bool saveMode, ScreenState returnTo)
+    {
+        _slotSaveMode = saveMode;
+        _slotReturn = returnTo;
+        Game.SetScreen(ScreenState.Slots);
+    }
+
+    /// <summary>Writes the running shift into its own slot (after sleeping, or after a death).</summary>
+    private void AutoSaveActiveSlot()
+    {
+        if (ActiveSlot < 1) return;
+        if (SaveGame.Save(Game, ActiveSlot)) _slotSignature = SaveGame.ProgressSignature(Game);
+    }
+
+    /// <summary>The slot the panel points at: the running shift's, else the last played, else a free one.</summary>
+    private int FavouredSlot
+    {
+        get
+        {
+            if (ActiveSlot >= 1 && SaveGame.HasSave(ActiveSlot)) return ActiveSlot;
+            int last = SaveGame.LastUsedSlot;
+            if (last >= 1 && SaveGame.HasSave(last)) return last;
+            if (!_slotSaveMode) return 0;
+            for (int slot = 1; slot <= SaveGame.SlotCount; slot++)
+                if (!SaveGame.HasSave(slot)) return slot;
+            return 0;
+        }
+    }
+
+    private void StartNewShift()
+    {
+        ActiveSlot = 0;
+        _slotSignature = 0;
+        Game.NewGame();
+        Game.SetScreen(ScreenState.Playing);
+    }
+
+    private void LoadSlot(int slot)
+    {
+        if (!SaveGame.HasSave(slot)) return;
+        if (SaveGame.Load(Game, slot))
+        {
+            ActiveSlot = slot;
+            _slotSignature = SaveGame.ProgressSignature(Game);
+            Game.SetScreen(ScreenState.Playing);
+            Game.ShowToast($"Slot {slot} loaded — day {Game.Day}", 2.2);
+        }
+        else
+        {
+            Game.ShowToast("That slot could not be read", 2.4);
+        }
+    }
+
+    private void SaveSlot(int slot)
+    {
+        if (!SaveGame.ValidSlot(slot)) return;
+        if (SaveGame.Save(Game, slot))
+        {
+            ActiveSlot = slot;
+            _slotSignature = SaveGame.ProgressSignature(Game);
+            Game.ShowToast($"Shift written to slot {slot}", 2.2);
+        }
+        else
+        {
+            Game.ShowToast("The slot could not be written", 2.4);
+        }
+    }
+
+    private void SoundToggle()
+    {
+        Audio.Enabled = !Audio.Enabled;
+        SaveSoundSettings();
+    }
+
+    private void SaveSoundSettings()
+    {
+        try { SoundSettings.Save(Audio); } catch (Exception) { }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /// <summary>
+    /// Registers a touch target for the frame that is being drawn. Targets are kept in draw order
+    /// instead of in a map, so the same action can sit in more than one place and the last one
+    /// painted still wins where two overlap. While a panel is scrolled, only the part of a target
+    /// that is actually on show takes taps.
+    /// </summary>
+    private void Register(string id, Rect rect)
+    {
+        if (!_hitsEnabled) return;
+
+        if (_hitClip is Rect clip)
+        {
+            double x0 = Math.Max(rect.X, clip.X), y0 = Math.Max(rect.Y, clip.Y);
+            double x1 = Math.Min(rect.Right, clip.Right), y1 = Math.Min(rect.Bottom, clip.Bottom);
+            if (x1 <= x0 || y1 <= y0) return;                 // nothing of it is on show
+            rect = new Rect(x0, y0, x1 - x0, y1 - y0);
+        }
+
+        _hits.Add(new KeyValuePair<string, RectF>(id,
+            new RectF((float)rect.X, (float)rect.Y, (float)rect.Right, (float)rect.Bottom)));
+    }
+
+    /// <summary>The topmost action registered under this point, if any (later registrations win).</summary>
+    private string? ActionAt(double x, double y)
+    {
+        for (int i = _hits.Count - 1; i >= 0; i--)
+        {
+            RectF r = _hits[i].Value;
+            if (!r.Contains((float)x, (float)y)) continue;
+            return _hits[i].Key;
+        }
+        return null;
+    }
+
+    /// <summary>Text in the game's own pixel font, centred on <paramref name="cx"/>.</summary>
+    private static void GoldText(DrawingContext dc, string text, double cx, double baselineY, double scale,
+        Brush? shadow = null)
+    {
+        double w = GameFont.Measure(text, scale);
+        if (shadow != null) GameFont.Draw(dc, text, cx - w * 0.5 + 2, baselineY + 2, scale);
+        GameFont.Draw(dc, text, cx - w * 0.5, baselineY, scale);
+    }
+
+    /// <summary>Ordinary text (the labels, prices and hints) in the system font.</summary>
+    private static FormattedText Plain(string text, double size, Brush brush)
+        => new(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            UiFace, size, brush, 1.0);
+
+    private void Text(DrawingContext dc, string text, double x, double y, double size, Brush brush)
+        => dc.DrawText(Plain(text, size, brush), new Point(x, y));
+
+    /// <summary>The rounded card every menu and panel sits on.</summary>
+    private void Card(DrawingContext dc, Rect rect, double radius = 18)
+        => dc.DrawRoundedRectangle(Paint(16, 19, 24, 232), new Pen(Paint(255, 255, 255, 0x24), 1.2),
+            rect, radius, radius);
+}

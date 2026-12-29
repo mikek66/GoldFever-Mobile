@@ -1,0 +1,120 @@
+# Gold Fever — Android
+
+The mining game from `..\GoldFever` (the C#/WPF desktop build) running on a phone. It is the same
+game: the same fifteen sprite sheets, the same 180 × 544 tile mine, the same day cycle, the same
+balance numbers, and — for most of the code — the same source files.
+
+## What runs on the phone
+
+* **The full simulation.** Walking, crawling, jumping, swimming and climbing; the pickaxe with its
+  per-depth hardness; ore, gems and the twelve epic treasures; the backpack with its stacking rules;
+  boulders that wiggle and fall; TNT with its fuse and blast radius; water that pours, levels out and
+  drowns the careless; the lantern, the oil and the breath meter; ladders that settle, planks that
+  carry you, pumps that drain, elevator shafts with a rideable cage; the trading post, the shelter,
+  the day cycle, the three save slots and the fog-of-war map.
+* **The same renderer.** Sky, ridges, prairie, camp props, homesteads, storefront, shelter tiers,
+  mine head, tiles, water shelves and waves, the lantern's fall-off into blackness, explosions,
+  particles, the miner's animation clips and the build wheel are all painted by the desktop code,
+  unchanged (see *How the port works*).
+* **Touch controls** (below) instead of keyboard, mouse and gamepad.
+* **Synthesized sound** — the desktop's sound bank is mixed into an Android `AudioTrack`.
+* **Saves in private app storage**, with the same gzip format and the same three-slot panel.
+
+## How the port works
+
+The desktop game is written against a small slice of WPF — `Point`, `Rect`, `Color`, brushes,
+gradients, geometries, `BitmapSource`, `FormattedText` and `DrawingContext`. Android does not have
+those namespaces, so this project adds **a mini-WPF layer over `Android.Graphics`**
+(`Platform/WpfBase.cs`, `Platform/WpfImages.cs`, `Platform/WpfDrawing.cs`): every brush becomes an
+Android `Paint`, every gradient a `Shader`, every `DrawingContext` call a `Canvas` call, and every
+`BitmapSource` a lazily created `Bitmap`.
+
+With that in place the game's own files compile and run as they are:
+
+| shared verbatim with `..\GoldFever` | purpose |
+| --- | --- |
+| `World/World.cs`, `Tiles.cs`, `Items.cs`, `Catalog.cs`, `WaterFlow.cs` | the mine, its tiles, the loot catalogue, inventory and water |
+| `Gameplay/Game.*.cs`, `Miner.cs`, `Effects.cs` | the whole simulation |
+| `Core/C.cs`, `AnimClip.cs`, `AtlasData.cs` | tuning constants, animation clips, the sprite atlas data |
+| `Rendering/WorldArt.cs`, `WorldView.Sky/Props/Entities/Buildings/Elevators/PostFx/Palette`, `Minimap.cs` | the renderer |
+
+Five files differ from the desktop build, each for a phone-shaped reason:
+
+| file | change |
+| --- | --- |
+| `Rendering/WorldView.cs` | rewritten: the WPF `FrameworkElement`, its mouse handling and its `OnRender` become a plain viewport plus the on-screen joystick, driven by the Android view |
+| `Rendering/WorldView.Render.cs` | `OnRender` is a normal method instead of an override |
+| `Core/GameFont.cs` | the WPF-control builder (`CreateText`) is dropped; the HUD draws the gold glyphs straight onto the canvas |
+| `Core/SpriteAtlas.cs` | after the atlas is built the sheets' pixel buffers are released (except sheet 3, which the gold font samples), because a phone heap is much smaller |
+| `Gameplay/SaveGame.cs` | the save folder defaults to the app's private storage |
+
+Everything Android-specific is new code:
+
+| file | purpose |
+| --- | --- |
+| `Platform/*.cs` | the mini-WPF layer, and `AppStorage` (unpacks the artwork into app storage on first run) |
+| `Input/TouchInput.cs` | touch controls → `InputState` (the struct the game already consumes) |
+| `GameView.cs` | the `View`: frame loop, `Canvas`, multi-touch |
+| `GoldFeverGame*.cs` | the game host: HUD, action buttons, title screen, pause, help, death card, trading post, shelter, save slots |
+| `Audio/AudioEngine.cs` | the mixer, over `AudioTrack` instead of `winmm` |
+
+## Controls
+
+| Touch | Action |
+| --- | --- |
+| Left thumbstick | walk · climb ladders (release to hang on) · push down on solid ground to crawl · swim |
+| **DIG** (hold) | swing the pick; the stick aims it — up = ceiling, down = floor, sideways = wall, neutral = the cell in front |
+| **JUMP** | jump · hold to swim upward · tap to hop off a ladder |
+| **USE** | enter the trading post, rest at the shelter, ride the mine elevator |
+| **EAT** | eat a bread roll (+40 energy) |
+| **BUILD** (hold) | open the build wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, bread), release to place |
+| **II** | pause: save, load, help, sound on/off, volume, quit to title |
+| Trading post | drag the list up or down to scroll · tap BUY / SELL to trade |
+| Back gesture | pause first, then leave the game |
+
+The HUD carries the health, energy and lamp-oil bars, the breath meter (only when his head is under
+water), day and clock, depth and best dig, cash, the backpack strip, the fog-of-war map and the
+interaction prompt.
+
+
+## Build
+
+Requirements:
+
+* .NET SDK **10** with the **android** workload (`dotnet workload list` should show `android`)
+* JDK 17
+* Android SDK with platform 36 (`ANDROID_HOME` set)
+
+```
+dotnet build -c Debug
+```
+
+The APK lands in `bin/Debug/net10.0-android/com.goldfever.mobile-Signed.apk`
+(`EmbedAssembliesIntoApk` is on, so it installs standalone — no fast-deployment push needed):
+
+```
+adb install -r bin/Debug/net10.0-android/com.goldfever.mobile-Signed.apk
+adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
+```
+
+`tools/Capture.ps1 -Name shot` grabs a screenshot from the connected device into `out/`.
+
+**Minimum Android 8.0 (API 26)**, landscape, full-screen immersive.
+
+> On the machine this port was written on, the *machine-wide* Android workload was inconsistent
+> (manifests at 36.1.118, packs at 36.1.69), so the build uses a user-local SDK at
+> `C:\projects\AI\.dotnet10` (`dotnet-install.ps1`, then `dotnet workload install android`);
+> `global.json` pins 10.0.405. With a healthy workload installed system-wide, plain `dotnet build`
+> from any SDK 10 install works, and `global.json` can go.
+
+## Notes
+
+* The artwork lives in `Assets/` (copied from `..\GoldFever\assets`) and is packed into the APK. On
+  the first launch it is unpacked into the app's files folder, because the atlas loader wants real
+  files; bump `AppStorage.AssetVersion` after changing a sheet to force a re-unpack.
+* Saves and sound settings live in the app's private storage (`files/GoldFever/saves`,
+  `files/settings/sound.json`), so uninstalling removes them.
+* The desktop build's developer aids (test cash, level inspector, asset viewer, self tests) are not
+  part of the phone build; the `--shot` capture flags are replaced by `tools/Capture.ps1`.
+
+| `Audio/SoundBank.cs`, `SfxCue.cs` | the synthesized sound effects |

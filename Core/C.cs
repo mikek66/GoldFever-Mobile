@@ -1,0 +1,125 @@
+using System.Windows.Media;
+
+namespace GoldFever.Core;
+
+/// <summary>Global tuning constants and small math helpers.</summary>
+public static class C
+{
+    // ---- world geometry ----
+    public const int TS = 36;               // tile size in world pixels
+    public const int WorldW = 180;          // tiles: the mine is 50 % wider than the original 120
+    public const int WorldH = 544;          // tiles (row 0 = top of the sky): 16 sky rows over 528 mine rows
+    public const int SurfaceRow = 16;       // first grass row
+    public const int ShaftXL = 35;          // 2 wide mine shaft: columns 35 & 36
+    public const int ShaftXR = 36;
+    public const int MineFloorRow = SurfaceRow + 14; // floor of the starter cavern
+    /// <summary>Deepest tile row the miner can dig to, in tiles below the surface.</summary>
+    public const int MaxDepthTiles = WorldH - 1 - SurfaceRow;
+
+    public const int ShelterCol = 12;       // centre column of the shelter
+    public const int StoreCol = 24;         // centre column of the trading post
+    public const int HomesteadACol = 54;    // centre columns of the two Sheet15 homesteads, which
+    public const int HomesteadBCol = 97;    // stand out along the claim as scenery only
+    public const int DepthFeetPerTile = 5;
+
+    // ---- player movement ----
+    public const double WalkSpeed = 170;
+    public const double WaterSpeed = 92;
+    public const double ClimbSpeed = 116;
+    public const double Gravity = 1500;
+    public const double MaxFall = 780;
+    public const double JumpSpeed = 470;
+    public const double WaterGravity = 360;
+    public const double MaxSink = 105;
+    public const double SwimUpSpeed = 88;
+    public const double MinerHalfW = 11;
+    public const double MinerHeight = 44;
+    public const double MinerCrawlHeight = 30;   // fits a single-tile-high passage
+    public const double CrawlSpeed = 104;        // slower than walking
+
+    // ---- energy / fuel ----
+    public const double MaxEnergy = 100;
+    public const double SwingDuration = 0.34;
+    /// <summary>Fraction of a swing that is still left when the pickaxe lands on the rock.</summary>
+    public const double SwingHitRemaining = 0.42;
+    public const double BreadEnergy = 40;
+    public const double WalkEnergyPerSec = 0.12;
+    public const double ClimbEnergyPerSec = 0.20;
+    public const double JumpEnergy = 0.35;
+    public const double WaterEnergyPerSec = 1.8;
+    public const double WaterEnergyPerSecPumped = 0.32;
+    public const double MaxBreath = 14.0;           // seconds of air with the miner's head under water
+    public const double BreathRecoverPerSec = 7.0;  // air refills as soon as his head breaks the surface
+    public const double DrownDamagePerSec = 15.0;   // health lost per second once the air has run out
+    public const double DrownTickInterval = 0.6;    // seconds between two drowning hits
+    public const double FuelPerSec = 1.0;
+
+    // ---- ladders ----
+    public const double LadderDropInterval = 0.05; // seconds a rung hangs in the air before it drops a cell
+
+    // ---- placed elevator shafts ----
+    public const int ElevatorShaftTiles = 50;      // tiles a placed shaft sinks down from the placement row
+    public const int ElevatorShaftCols = 3;        // tiles wide: the shaft is wide enough for the lift car to ride in
+    public const int ElevatorHeadroomTiles = 3;    // rows of open shaft mouth above the car floor at the top of its run
+    public const int ElevatorFrameTiles = 4;       // rows cleared above the mouth for the head frame, beam and pulley
+    public const double ElevatorSpeed = 220;       // px/s the lift car rides while the miner holds up/down
+    public const double ElevatorCallSpeed = 280;   // px/s the empty car travels when called to the miner
+    public const int ElevatorShaftPrice = 140;
+
+    // ---- tnt ----
+    public const double TntFuse = 2.3;
+    public const double TntRadius = 2.45;   // tiles
+    public const double TntMaxDamage = 95;
+    public const double TntDamageRange = 3.6; // tiles (damage reaches this far)
+    public const int TntPrice = 60;
+    public const int TimberPrice = 12;
+    public const int LadderPrice = 4;
+    public const int BridgePrice = 10;
+    public const int PumpPrice = 28;
+    public const int BreadPrice = 12;
+    public const int OilPrice = 12;
+
+    // ---- boulders ----
+    public const double BoulderWiggleTime = 1.7;
+    public const double BoulderGravity = 1250;
+    public const double BoulderMaxFall = 900;
+    public const double CrushSpeed = 90;
+
+    // ---- camera ----
+    public const double VisibleTilesY = 16.5;
+
+    // ---- palette ----
+    public static readonly Color CaveBg = Color.FromRgb(36, 40, 41);       // exact sheet background
+    public static readonly Color Gold = Color.FromRgb(245, 179, 1);
+    public static readonly Color Amber = Color.FromRgb(255, 205, 92);
+    public static readonly Color Ink = Color.FromRgb(20, 22, 25);
+    public static readonly Color Panel = Color.FromRgb(24, 27, 31);
+    public static readonly Color Text = Color.FromRgb(236, 231, 220);
+    public static readonly Color Muted = Color.FromRgb(154, 160, 168);
+    public static readonly Color Good = Color.FromRgb(112, 214, 124);
+    public static readonly Color Danger = Color.FromRgb(235, 87, 87);
+    public static readonly Color Cyan = Color.FromRgb(120, 200, 235);
+
+    public static double Clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+    public static double Lerp(double a, double b, double t) => a + (b - a) * t;
+    public static double MoveTowards(double cur, double target, double maxDelta)
+        => Math.Abs(target - cur) <= maxDelta ? target : cur + Math.Sign(target - cur) * maxDelta;
+    public static double Smooth01(double t) => t <= 0 ? 0 : (t >= 1 ? 1 : t * t * (3 - 2 * t));
+    public static double ApproachExp(double cur, double target, double rate, double dt)
+        => target + (cur - target) * Math.Exp(-rate * dt);
+
+    public static SolidColorBrush Brush(Color c)
+    {
+        SolidColorBrush b = new(c);
+        b.Freeze();
+        return b;
+    }
+
+    public static SolidColorBrush Brush(byte r, byte g, byte b, byte a = 255)
+        => Brush(Color.FromArgb(a, r, g, b));
+}
+
+public static class ColorExtensions
+{
+    public static SolidColorBrush ToBrush(this Color c) => C.Brush(c);
+}

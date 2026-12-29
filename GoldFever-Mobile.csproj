@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>GoldFever</RootNamespace>
+    <AssemblyName>GoldFever</AssemblyName>
+
+    <ApplicationId>com.goldfever.mobile</ApplicationId>
+    <ApplicationTitle>Gold Fever</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+
+    <!-- ship a self-contained APK: the assemblies ride inside it instead of being pushed by an IDE
+         ("fast deployment"), so the file can be installed with adb install on any phone -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+
+    <!-- the graphics compatibility layer and the sound bank are plain managed code; keep the
+         linker from stripping JSON reflection paths used by the save slots -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the sprite sheets ship inside the APK and are unpacked into the app's files folder on the
+         first run, so SpriteAtlas can read them with plain File IO like it does on the desktop -->
+    <AndroidAsset Include="Assets\*" />
+  </ItemGroup>
+
+</Project>
