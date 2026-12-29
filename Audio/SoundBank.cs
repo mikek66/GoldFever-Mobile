@@ -55,6 +55,14 @@ public static class SoundBank
             SfxCue.Pump => Pump(),
             SfxCue.Discovery => Discovery(),
             SfxCue.Sleep => Sleep(),
+            SfxCue.PickDirt => PickDirt(),
+            SfxCue.PickWood => PickWood(),
+            SfxCue.PickOre => PickOre(),
+            SfxCue.PickGem => PickGem(),
+            SfxCue.PickWhiff => PickWhiff(),
+            SfxCue.DirtBreak => DirtBreak(),
+            SfxCue.WoodBreak => WoodBreak(),
+            SfxCue.GemBreak => GemBreak(),
             _ => UiClick(),
         };
         Finish(data);
@@ -181,6 +189,101 @@ public static class SoundBank
         return b;
     }
 
+    /// <summary>A pickaxe in soft ground: a dull thump with a muffled crumble of soil around it.</summary>
+    private static float[] PickDirt()
+    {
+        float[] b = Buffer(0.13);
+        Random rng = Noise(SfxCue.PickDirt);
+        double lp = 0, lp2 = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double env = Math.Exp(-t * 38);
+            double thump = Math.Sin(2 * Math.PI * (118 - 44 * u) * t) * 0.85;
+            double crumble = LowPass(LowPass(WhiteNoise(rng), ref lp, 720), ref lp2, 480) * 2.2;
+            b[i] = (float)((thump + crumble) * env);
+        }
+        return b;
+    }
+
+    /// <summary>A pickaxe in timber: a hollow knock, the grain ringing a little behind it.</summary>
+    private static float[] PickWood()
+    {
+        float[] b = Buffer(0.18);
+        Random rng = Noise(SfxCue.PickWood);
+        double hp = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double knock = Math.Sin(2 * Math.PI * 196 * t) * Math.Exp(-t * 34) * 0.8
+                         + Math.Sin(2 * Math.PI * 318 * t) * Math.Exp(-t * 46) * 0.4
+                         + Math.Sin(2 * Math.PI * 497 * t) * Math.Exp(-t * 62) * 0.18;
+            double grain = HighPass(WhiteNoise(rng), ref hp, 1600) * Math.Exp(-t * 150) * 0.5;
+            b[i] = (float)(knock + grain);
+        }
+        return b;
+    }
+
+    /// <summary>A pickaxe on an ore vein: the chip of rock, with metal left ringing in the seam.</summary>
+    private static float[] PickOre()
+    {
+        float[] b = Buffer(0.28);
+        Random rng = Noise(SfxCue.PickOre);
+        double hp = 0, lp = 0;
+        double[] freq = { 1320, 1980, 2970 };
+        double[] decay = { 12.0, 17.0, 24.0 };
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double chip = Math.Sin(2 * Math.PI * (240 - 90 * u) * t) * Math.Exp(-t * 60) * 0.55;
+            double ring = 0;
+            for (int p = 0; p < freq.Length; p++)
+                ring += Math.Sin(2 * Math.PI * freq[p] * t) * Math.Exp(-t * decay[p]) * (0.3 / (p + 1));
+            double grit = HighPass(WhiteNoise(rng), ref hp, 1400) * Math.Exp(-t * 170) * 0.6;
+            b[i] = (float)LowPass(chip + ring + grit, ref lp, 6500);
+        }
+        return b;
+    }
+
+    /// <summary>A pickaxe on a gem: a bright, glassy chime sitting on top of the rock.</summary>
+    private static float[] PickGem()
+    {
+        float[] b = Buffer(0.34);
+        Random rng = Noise(SfxCue.PickGem);
+        double hp = 0;
+        double[] freq = { 2340, 3120, 4680 };
+        double[] decay = { 8.0, 12.0, 18.0 };
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double s = 0;
+            for (int p = 0; p < freq.Length; p++)
+                s += Math.Sin(2 * Math.PI * freq[p] * t) * Math.Exp(-t * decay[p]) * (0.26 / (p + 1));
+            s += HighPass(WhiteNoise(rng), ref hp, 4000) * Math.Exp(-t * 120) * 0.4;
+            b[i] = (float)(s * 1.5);   // a chime carries: keep it as loud as the chip of stone
+        }
+        return b;
+    }
+
+    /// <summary>The pickaxe through empty air: a short swish with nothing behind it.</summary>
+    private static float[] PickWhiff()
+    {
+        float[] b = Buffer(0.16);
+        Random rng = Noise(SfxCue.PickWhiff);
+        double hp = 0, lp = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double env = Math.Sin(Math.PI * Math.Min(1.0, u * 1.15)) * Math.Exp(-t * 6);
+            double air = LowPass(HighPass(WhiteNoise(rng), ref hp, 1200), ref lp, 3800 - 2600 * u);
+            b[i] = (float)(air * env * 1.6);
+        }
+        return b;
+    }
+
     /// <summary>A cell breaking up: gravel, chattering as it falls.</summary>
     private static float[] RockBreak()
     {
@@ -194,6 +297,67 @@ public static class SoundBank
             double env = Math.Exp(-t * 11) * (0.55 + 0.45 * Math.Sin(2 * Math.PI * 33 * t));
             double gravel = LowPass(WhiteNoise(rng), ref lp, 2600 - 2100 * u);
             b[i] = (float)(gravel * env * 1.8);
+        }
+        return b;
+    }
+
+    /// <summary>Loose ground giving way: a muffled collapse with a soft thud under it.</summary>
+    private static float[] DirtBreak()
+    {
+        float[] b = Buffer(0.3);
+        Random rng = Noise(SfxCue.DirtBreak);
+        double lp = 0, lp2 = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double env = Math.Exp(-t * 10) * (0.6 + 0.4 * Math.Sin(2 * Math.PI * 22 * t));
+            double thud = Math.Sin(2 * Math.PI * (96 - 40 * u) * t) * Math.Exp(-t * 22) * 0.7;
+            double soil = LowPass(LowPass(WhiteNoise(rng), ref lp, 900 - 500 * u), ref lp2, 600);
+            b[i] = (float)((soil * 2.6 + thud) * env);
+        }
+        return b;
+    }
+
+    /// <summary>Timber splintering: one crack, then a few dry snaps as it lets go.</summary>
+    private static float[] WoodBreak()
+    {
+        float[] b = Buffer(0.34);
+        Random rng = Noise(SfxCue.WoodBreak);
+        double hp = 0, snap = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            if (rng.NextDouble() < 0.0018) snap = 1;
+            snap *= 0.986;
+            double crack = Math.Sin(2 * Math.PI * (150 - 60 * Math.Min(1.0, t * 4)) * t) * Math.Exp(-t * 40) * 0.6;
+            double splinter = HighPass(WhiteNoise(rng), ref hp, 1800) * (Math.Exp(-t * 90) + snap * 0.9) * 0.8;
+            b[i] = (float)(crack + splinter);
+        }
+        return b;
+    }
+
+    /// <summary>A gem breaking out of its seam: a scatter of shards, each ringing where it fell.</summary>
+    private static float[] GemBreak()
+    {
+        float[] b = Buffer(0.46);
+        Random rng = Noise(SfxCue.GemBreak);
+        double hp = 0;
+        double[] at = { 0.0, 0.035, 0.08, 0.135, 0.21, 0.3 };
+        double[] freq = { 3140, 2480, 3720, 2860, 4180, 2640 };
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double s = 0;
+            for (int n = 0; n < at.Length; n++)
+            {
+                double dt = t - at[n];
+                if (dt < 0) continue;
+                s += Math.Sin(2 * Math.PI * freq[n] * dt) * Math.Exp(-dt * 22) * 0.22
+                   + Math.Sin(4 * Math.PI * freq[n] * dt) * Math.Exp(-dt * 34) * 0.06;
+            }
+            s += HighPass(WhiteNoise(rng), ref hp, 3200) * Math.Exp(-t * 70) * 0.35;
+            b[i] = (float)(s * 1.7);   // the shards should land as hard as the rock they came out of
         }
         return b;
     }

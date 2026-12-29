@@ -17,7 +17,10 @@ balance numbers, and — for most of the code — the same source files.
   particles, the miner's animation clips and the build wheel are all painted by the desktop code,
   unchanged (see *How the port works*).
 * **Touch controls** (below) instead of keyboard, mouse and gamepad.
-* **Synthesized sound** — the desktop's sound bank is mixed into an Android `AudioTrack`.
+* **Synthesized sound** — the desktop's sound bank is mixed into an Android `AudioTrack`, and the
+  pickaxe tells by ear what it went into: soft ground thuds, stone chips, timber knocks, an ore vein
+  rings (coal low, gold high) and a gem chimes — with soil collapsing, timber cracking and gems
+  shattering when the cell finally breaks.
 * **Saves in private app storage**, with the same gzip format and the same three-slot panel.
 
 ## How the port works
@@ -65,16 +68,15 @@ Everything Android-specific is new code:
 | Left thumbstick | walk · climb ladders (release to hang on) · push down on solid ground to crawl · swim |
 | **DIG** (hold) | swing the pick; the stick aims it — up = ceiling, down = floor, sideways = wall, neutral = the cell in front |
 | **JUMP** | jump · hold to swim upward · tap to hop off a ladder |
-| **USE** | enter the trading post, rest at the shelter, ride the mine elevator |
-| **EAT** | eat a bread roll (+40 energy) |
-| **BUILD** (hold) | open the build wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, bread), release to place |
+| **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post*, *Ride the elevator down* — and a tap on it does that |
+| **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, bread roll), release to use — a roll is eaten (+40 energy), everything else is placed |
 | **II** | pause: save, load, help, sound on/off, volume, quit to title |
 | Trading post | drag the list up or down to scroll · tap BUY / SELL to trade |
 | Back gesture | pause first, then leave the game |
 
 The HUD carries the health, energy and lamp-oil bars, the breath meter (only when his head is under
-water), day and clock, depth and best dig, cash, the backpack strip, the fog-of-war map and the
-interaction prompt.
+water), day and clock, depth and best dig, cash, the backpack strip, the fog-of-war map and the gold
+prompt, which is a button as well as a label: it names whatever the miner is standing by.
 
 
 ## Build
@@ -114,7 +116,15 @@ adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
   files; bump `AppStorage.AssetVersion` after changing a sheet to force a re-unpack.
 * Saves and sound settings live in the app's private storage (`files/GoldFever/saves`,
   `files/settings/sound.json`), so uninstalling removes them.
+* The slots card only offers SAVE while the shift has moved on since its slot was written (something
+  dug, bought or sold, or simply time spent back in the world). Tapping it writes the slot, the
+  button gives way to a green **SAVED** chip and the card's day, clock, cash, depth and pack are read
+  back from the fresh save; go and play again and the button returns.
 * The desktop build's developer aids (test cash, level inspector, asset viewer, self tests) are not
   part of the phone build; the `--shot` capture flags are replaced by `tools/Capture.ps1`.
+* `Audio/SfxCue.cs`, `Audio/SoundBank.cs` and `Gameplay/Game.Digging.cs` carry the material cues
+  (`PickDirt`, `PickWood`, `PickOre`, `PickGem`, `PickWhiff`, `DirtBreak`, `WoodBreak`, `GemBreak`)
+  and no longer match `..\GoldFever` byte for byte; mirror them if the two builds should stay
+  identical. The rest of the simulation is still shared verbatim.
 
 | `Audio/SoundBank.cs`, `SfxCue.cs` | the synthesized sound effects |

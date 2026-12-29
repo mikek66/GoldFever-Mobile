@@ -75,7 +75,10 @@ public sealed partial class Game
         return false;
     }
 
-    /// <summary>Name of the highlight, used by the renderer for the caption.</summary>
+    /// <summary>
+    /// Name of the highlight, used by the renderer for the caption. A bread roll is not placed but
+    /// eaten, so the food slot says so rather than leaving the player to guess what releasing does.
+    /// </summary>
     public string WheelCaption
     {
         get
@@ -84,7 +87,8 @@ public sealed partial class Game
             if (BuildWheelIndex < 0 || BuildWheelIndex >= items.Count) return "Cancel";
             ItemInfo info = Items.Get(items[BuildWheelIndex]);
             int n = Pack.Count(info.Kind);
-            return n > 1 ? $"{info.Name}  x{n}" : info.Name;
+            string name = info.Kind == ItemKind.Bread ? $"Eat the {info.Name.ToLowerInvariant()}" : info.Name;
+            return n > 1 ? $"{name}  x{n}" : name;
         }
     }
 

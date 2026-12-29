@@ -11,7 +11,8 @@ namespace GoldFever.Input;
 /// left thumbstick drives movement, and the pickaxe aims where the stick points while DIG is held
 /// (push up to mine the ceiling, down to mine the floor, sideways to mine the wall, nothing to mine
 /// the cell the miner faces). The action buttons raise the same one-shot triggers the keyboard does,
-/// and holding BUILD opens the same hold-to-place wheel, cycled with the stick.
+/// and holding USE opens the same hold-to-place wheel, cycled with the stick — the roll on that wheel
+/// is the phone's only way to eat.
 /// </summary>
 public sealed class TouchInput
 {
@@ -22,15 +23,15 @@ public sealed class TouchInput
     public bool VJumpHeld;
     public bool VBuildHeld;
 
-    // one-shot triggers from the on-screen buttons
-    private bool _tJump, _tInteract, _tEat, _tPause;
+    // one-shot triggers from the on-screen buttons (eating is the item wheel's bread slot, so there
+    // is no eat trigger here: InputState.EatPressed stays false on the phone)
+    private bool _tJump, _tInteract, _tPause;
 
     // previous frame state for edge detection
-    private bool _pJump, _pInteract, _pEat, _pPause;
+    private bool _pJump, _pInteract, _pPause;
 
     public void TriggerJump() => _tJump = true;
     public void TriggerInteract() => _tInteract = true;
-    public void TriggerEat() => _tEat = true;
     public void TriggerPause() => _tPause = true;
 
     /// <summary>Drops every held control (the game was paused, the screen changed, a menu opened).</summary>
@@ -39,8 +40,8 @@ public sealed class TouchInput
         VJoyActive = false;
         VJoyX = VJoyY = 0;
         VDigHeld = VJumpHeld = VBuildHeld = false;
-        _tJump = _tInteract = _tEat = _tPause = false;
-        _pJump = _pInteract = _pEat = _pPause = false;
+        _tJump = _tInteract = _tPause = false;
+        _pJump = _pInteract = _pPause = false;
     }
 
     public InputState Sample(double minerX, double minerCenterY, Func<Point, (double x, double y)> screenToWorld)
@@ -50,7 +51,6 @@ public sealed class TouchInput
         bool jumpHeld = VJumpHeld;
         bool jumpPressed = jumpHeld || _tJump;
         bool interact = _tInteract;
-        bool eat = _tEat;
         bool pause = _tPause;
 
         s.PlaceHeld = VBuildHeld;
@@ -66,7 +66,7 @@ public sealed class TouchInput
         s.JumpPressed = jumpPressed && !_pJump;
         s.DigHeld = VDigHeld;
         s.InteractPressed = interact && !_pInteract;
-        s.EatPressed = eat && !_pEat;
+        s.EatPressed = false;                  // a bread roll is a slot on the item wheel
         s.TntPressed = false;
         s.TimberPressed = false;
         s.LadderPressed = false;
@@ -74,9 +74,8 @@ public sealed class TouchInput
 
         _pJump = jumpPressed;
         _pInteract = interact;
-        _pEat = eat;
         _pPause = pause;
-        _tJump = _tInteract = _tEat = _tPause = false;
+        _tJump = _tInteract = _tPause = false;
         return s;
     }
 }

@@ -79,16 +79,17 @@ public sealed partial class GoldFeverGame
         dc.DrawText(day, new Point(cx - day.Width * 0.5, info.Y + 4 * u));
         dc.DrawText(depth, new Point(cx - depth.Width * 0.5, info.Y + 25 * u));
 
-        // ---- cash, pause and the map (top-right) ----
+        // ---- cash, pause and the map (top-right): the map owns the corner now, so the purse and the
+        // pause button slide left of it instead of sitting in the corner above it ----
         double rightEdge = Width - 14 * u;
-        double pauseX = rightEdge - 46 * u;
-        Rect pauseRect = new(pauseX, 12 * u, 46 * u, 40 * u);
 
         double mapH = Math.Min(140 * u, Height * 0.32);
         double mapW = mapH * (Minimap.DisplayW / Minimap.DisplayH);
-        Rect mapCard = new(rightEdge - mapW - 12 * u, 64 * u, mapW + 12 * u, mapH + 12 * u);
+        Rect mapCard = new(rightEdge - mapW - 12 * u, 12 * u, mapW + 12 * u, mapH + 12 * u);
         dc.DrawRoundedRectangle(Paint(10, 12, 16, 214), new Pen(Paint(255, 255, 255, 0x22), 1), mapCard, 10 * u, 10 * u);
         dc.DrawImage(Map.Bitmap, new Rect(mapCard.X + 6 * u, mapCard.Y + 6 * u, mapW, mapH));
+
+        Rect pauseRect = new(mapCard.X - 8 * u - 46 * u, 12 * u, 46 * u, 40 * u);
 
         FormattedText cash = Plain($"${Game.Cash:N0}", 16 * u, Gold);
         double cashRight = pauseRect.X - 8 * u;
@@ -155,7 +156,11 @@ public sealed partial class GoldFeverGame
         }
     }
 
-    /// <summary>The thumb buttons: DIG is the big one, JUMP, USE, EAT and the hold-to-build wheel.</summary>
+    /// <summary>
+    /// The thumb buttons: DIG is the big one, JUMP and the hold-to-use item wheel (its action is
+    /// still <c>"@build"</c>, only the label reads USE). There is no EAT button — a bread roll is a
+    /// slot on that wheel, and reaching for the shelter or the trading post is the gold prompt's job.
+    /// </summary>
     private void DrawActionButtons(DrawingContext dc)
     {
         double u = U;
@@ -163,9 +168,7 @@ public sealed partial class GoldFeverGame
 
         Rect dig = new(right - 106 * u, bottom - 106 * u, 106 * u, 106 * u);
         Rect jump = new(dig.X - 12 * u - 80 * u, bottom - 88 * u, 80 * u, 88 * u);
-        Rect build = new(dig.X, dig.Y - 12 * u - 60 * u, 106 * u, 60 * u);
-        Rect use = new(jump.X, jump.Y - 12 * u - 60 * u, 80 * u, 60 * u);
-        Rect eat = new(jump.X - 12 * u - 68 * u, bottom - 88 * u, 68 * u, 88 * u);
+        Rect use = new(dig.X, dig.Y - 12 * u - 60 * u, 106 * u, 60 * u);   // the item wheel
 
         // DIG: the biggest target on the screen, and the one that is held
         bool digging = Input.VDigHeld;
@@ -186,9 +189,7 @@ public sealed partial class GoldFeverGame
         Register("@dig", digFace);
 
         Button(dc, "@jump", jump, "JUMP", true, 14 * u);
-        Button(dc, "@use", use, "USE", true, 14 * u);
-        Button(dc, "@eat", eat, "EAT", true, 13 * u);
-        Button(dc, "@build", build, "BUILD", true, 14 * u);
+        Button(dc, "@build", use, "USE", true, 14 * u);
     }
 
     /// <summary>A rounded two-tone bar (the reading the Sheet3 gauges give on the desktop).</summary>
@@ -205,18 +206,30 @@ public sealed partial class GoldFeverGame
         dc.DrawRoundedRectangle(front, null, shine, shine.Height * 0.5, shine.Height * 0.5);
     }
 
-    /// <summary>The interaction prompt, the toast and the build-wheel hint.</summary>
+    /// <summary>
+    /// The interaction prompt, the toast and the build-wheel hint. The gold prompt is the USE
+    /// button: it names whatever the miner is standing by and a tap on it does that thing, so the
+    /// thumb cluster needs no grey USE button of its own.
+    /// </summary>
     private void DrawPrompts(DrawingContext dc, double cx)
     {
         double u = U;
 
         if (Game.Screen == ScreenState.Playing && Game.Interact != InteractKind.None && Game.PromptText.Length > 0)
         {
-            FormattedText prompt = Plain($"USE  ·  {Game.PromptText}", 14 * u, Paint(24, 20, 10));
-            double w = prompt.Width + 30 * u;
-            Rect pill = new(cx - w * 0.5, Height - 158 * u, w, 34 * u);
-            dc.DrawRoundedRectangle(Paint(245, 179, 1, 232), null, pill, 17 * u, 17 * u);
-            dc.DrawText(prompt, new Point(pill.X + 15 * u, pill.Y + 8 * u));
+            // the pill is the button: it sinks under the finger like the thumb buttons do, and it
+            // is registered last, so it wins over anything of the cluster it may touch
+            bool down = IsPressed("@use");
+            FormattedText prompt = Plain(Game.PromptText, 15 * u, Paint(24, 20, 10));
+            double w = prompt.Width + 46 * u, h = 44 * u;
+            Rect pill = new(cx - w * 0.5, Height - 172 * u, w, h);
+            Rect face = new(pill.X + (down ? 2 : 0), pill.Y + (down ? 2 : 0),
+                pill.Width - (down ? 4 : 0), pill.Height - (down ? 4 : 0));
+            dc.DrawRoundedRectangle(Paint(245, 179, 1, down ? 255 : 236),
+                new Pen(Paint(255, 236, 176, down ? 0xEE : 0x88), 1.6), face, face.Height * 0.5, face.Height * 0.5);
+            dc.DrawText(prompt, new Point(face.X + (face.Width - prompt.Width) * 0.5,
+                face.Y + (face.Height - prompt.Height) * 0.5));
+            Register("@use", face);
         }
 
         if (_toastText.Length > 0)
@@ -230,6 +243,7 @@ public sealed partial class GoldFeverGame
         }
 
         if (Game.BuildWheelOpen)
-            Text(dc, "Move the stick to choose  ·  release BUILD to place", cx, Height - 196 * u, 12.5 * u, Gold);
+            Text(dc, "Move the stick to choose  ·  release USE to place or eat", cx, Height - 196 * u,
+                12.5 * u, Gold);
     }
 }

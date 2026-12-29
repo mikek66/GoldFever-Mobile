@@ -80,10 +80,27 @@ public sealed partial class GoldFeverGame
 
         Brush textColor = !enabled ? Paint(150, 154, 160, 140) : primary ? Paint(24, 20, 10) : TextBrush;
         FormattedText text = Plain(label, size, textColor);
+        // a label that carries a price tag ("SELL ALL $60,500") shrinks a little rather than spilling
+        // out of its button on a narrow screen
+        double room = r.Width - 8 * U;
+        if (text.Width > room && room > 0) text = Plain(label, size * room / text.Width, textColor);
         dc.DrawText(text, new Point(r.X + (r.Width - text.Width) * 0.5,
             r.Y + (r.Height - text.Height) * 0.5));
         if (enabled) Register(id, r);
         return enabled;
+    }
+
+    /// <summary>
+    /// A flat chip that reports a state where a button would sit — the "SAVED" tick on a slot card.
+    /// It takes no taps, because whatever it reports has already happened.
+    /// </summary>
+    private static void Badge(DrawingContext dc, Rect rect, string label, Color accent, double size)
+    {
+        dc.DrawRoundedRectangle(C.Brush(accent.R, accent.G, accent.B, 0x1C),
+            new Pen(C.Brush(accent.R, accent.G, accent.B, 0x80), 1.2), rect, 12, 12);
+        FormattedText text = Plain(label, size, C.Brush(accent));
+        dc.DrawText(text, new Point(rect.X + (rect.Width - text.Width) * 0.5,
+            rect.Y + (rect.Height - text.Height) * 0.5));
     }
 
     /// <summary>A small square button with a glyph (pause, sound, close).</summary>
@@ -145,7 +162,6 @@ public sealed partial class GoldFeverGame
             case "@jump": Input.VJumpHeld = true; Input.TriggerJump(); break;
             case "@build": Input.VBuildHeld = true; break;
             case "@use": Input.TriggerInteract(); break;
-            case "@eat": Input.TriggerEat(); break;
             default: Audio?.Play(SfxCue.UiClick, 0.5); break;
         }
     }
@@ -202,8 +218,7 @@ public sealed partial class GoldFeverGame
             case "@dig": Input.VDigHeld = false; return;
             case "@jump": Input.VJumpHeld = false; return;
             case "@build": Input.VBuildHeld = false; return;   // the game places the wheel slot on release
-            case "@use":
-            case "@eat": return;                              // one-shots already fired on the way down
+            case "@use": return;                              // the one-shot already fired on the way down
         }
 
         // an ordinary button only fires when the finger is still on it and did not scroll the list
@@ -245,8 +260,7 @@ public sealed partial class GoldFeverGame
             case "pause.sound": SoundToggle(); break;
             case "pause.title":
                 AutoSaveActiveSlot();
-                ActiveSlot = 0;
-                _slotSignature = 0;
+                ClearActiveSlot();
                 Game.NewGame();
                 Game.SetScreen(ScreenState.MainMenu);
                 break;

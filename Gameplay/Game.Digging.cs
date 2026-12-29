@@ -118,9 +118,16 @@ public sealed partial class Game
         if (!World.InBounds(tx, ty)) return;
         Cell cell = World.Cells[tx, ty];
         TileType type = cell.Type;
-        if (!Tiles.IsSolid(type)) { SpawnHitParticles(tx, ty, type, 3); PlaySound(SfxCue.PickHit, 0.22, 6 + Scatter(1.0)); return; }
-
         double cx = (tx + 0.5) * C.TS, cy = (ty + 0.5) * C.TS;
+
+        if (!Tiles.IsSolid(type))
+        {
+            // nothing but air: the blade whistles past instead of biting
+            SpawnHitParticles(tx, ty, type, 3);
+            PlaySound(SfxCue.PickWhiff, 0.3 * (0.45 + 0.55 * GainAt(cx, cy)), Scatter(2.0));
+            return;
+        }
+
         if (type == TileType.BoulderHard)
         {
             SpendEnergy(0.3);
@@ -138,10 +145,39 @@ public sealed partial class Game
         double hardness = Tiles.Hardness(type, depth);
         SpawnHitParticles(tx, ty, type, 4);
         Shake = Math.Max(Shake, 0.07);
-        PlaySound(SfxCue.PickHit, 0.8 * (0.45 + 0.55 * GainAt(cx, cy)), Scatter(2.0));
+
+        // what the bit went into decides the sound: soil thuds, stone chips, timber knocks, ore rings
+        SfxCue strike = StrikeCue(type);
+        double pitch = strike == SfxCue.PickOre ? OrePitch((ItemKind)cell.Ore) : 0;
+        PlaySound(strike, 0.8 * (0.45 + 0.55 * GainAt(cx, cy)), pitch + Scatter(2.0));
+
         if (cell.Damage + dmg >= hardness)
             BreakCell(tx, ty);
     }
+
+    /// <summary>
+    /// The sound of the bit biting into a cell. The mine is made of very different stuff, so a miner
+    /// can hear what lies in front of him before he opens it — and a hard boulder only ever rings.
+    /// </summary>
+    private static SfxCue StrikeCue(TileType type) => type switch
+    {
+        TileType.Grass or TileType.Dirt or TileType.Sandy or TileType.Clay or TileType.Mud
+            or TileType.Red or TileType.Mossy => SfxCue.PickDirt,
+        TileType.Timber or TileType.Bridge => SfxCue.PickWood,
+        TileType.Ore => SfxCue.PickOre,
+        TileType.Gem or TileType.Artifact => SfxCue.PickGem,
+        _ => SfxCue.PickHit,      // stone, sandstone, the cracked seam and the soft boulder
+    };
+
+    /// <summary>Cheap ore rings low and gold rings high, so the vein says what it holds.</summary>
+    private static double OrePitch(ItemKind ore) => ore switch
+    {
+        ItemKind.Coal => -4.0,
+        ItemKind.Copper => -1.0,
+        ItemKind.Silver => 2.0,
+        ItemKind.Gold => 4.0,
+        _ => 0.0,
+    };
 
     private void BreakCell(int x, int y)
     {
@@ -151,8 +187,18 @@ public sealed partial class Game
         if (loot) SpawnDrop((ItemKind)cell.Ore, (x + 0.5) * C.TS, (y + 0.5) * C.TS);
         World.SetCell(x, y, TileType.Air, cell.Variant);
         SpawnBurst(x, y, type, loot ? 14 : 10);
-        PlaySound(SfxCue.RockBreak, 0.85 * (0.4 + 0.6 * GainAt((x + 0.5) * C.TS, (y + 0.5) * C.TS)), Scatter(2.0));
+        PlaySound(BreakCue(type), 0.85 * (0.4 + 0.6 * GainAt((x + 0.5) * C.TS, (y + 0.5) * C.TS)), Scatter(2.0));
     }
+
+    /// <summary>What a cell sounds like when it finally gives way: soil collapses, timber cracks, a gem shatters.</summary>
+    private static SfxCue BreakCue(TileType type) => type switch
+    {
+        TileType.Grass or TileType.Dirt or TileType.Sandy or TileType.Clay or TileType.Mud
+            or TileType.Red or TileType.Mossy => SfxCue.DirtBreak,
+        TileType.Timber or TileType.Bridge => SfxCue.WoodBreak,
+        TileType.Gem or TileType.Artifact => SfxCue.GemBreak,
+        _ => SfxCue.RockBreak,    // stone, sandstone, ore and the boulders
+    };
 
     private void SpawnDrop(ItemKind kind, double x, double y)
     {

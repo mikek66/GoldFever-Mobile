@@ -142,11 +142,10 @@ public sealed partial class GoldFeverGame
         "DIG        hold DIG; the stick aims the swing:",
         "                 up = ceiling, down = floor, sideways = wall",
         "JUMP      hold to swim upward, tap to hop off a ladder",
-        "USE        enter the store or the shelter, ride the lift",
-        "EAT        eat a bread roll (+40 energy)",
-        "BUILD     hold to open the build wheel, slide the stick to",
-        "                 choose, release to place (ladder, support,",
-        "                 plank, TNT, pump, elevator shaft, bread)",
+        "PROMPT     tap the gold button — rest, trade, ride the lift",
+        "USE        hold to open the item wheel (ladder, support,",
+        "                 plank, TNT, pump, shaft, bread +40 energy):",
+        "                 slide the stick to choose, release to use",
         "II           pause · save, load, help, sound and volume",
         "",
         "Underground the lantern burns oil and every swing costs",
@@ -176,8 +175,7 @@ public sealed partial class GoldFeverGame
         {
             if (line.Length == 0) { y += lineH * 0.5; continue; }
             bool heading = line.StartsWith("MOVE") || line.StartsWith("DIG") || line.StartsWith("JUMP")
-                || line.StartsWith("USE") || line.StartsWith("EAT") || line.StartsWith("BUILD")
-                || line.StartsWith("II");
+                || line.StartsWith("PROMPT") || line.StartsWith("USE") || line.StartsWith("II");
             Text(dc, line, card.X + 24 * u, y, heading ? size : size * 0.94, heading ? TextBrush : Muted);
             y += lineH;
         }
@@ -213,6 +211,13 @@ public sealed partial class GoldFeverGame
             SaveGame.SaveSlotInfo? info = SaveGame.ReadInfo(slot);
             bool exists = SaveGame.HasSave(slot);
             bool favour = slot == favoured;
+            // the card holding the running shift is the one this panel writes into. While it is up to
+            // date — nothing dug, bought or sold since the write, and no time spent back in the world
+            // — it offers no SAVE at all, only a tick where the button was, so a tap on SAVE visibly
+            // lands: the button goes and the row below it reads back the fresh figures
+            bool running = exists && slot == ActiveSlot;
+            bool written = _slotSaveMode && running && !_slotMovedOn;
+            bool canSave = _slotSaveMode && !written;
 
             Rect row = new(card.X + 20 * u, y, w - 40 * u, cardH);
             dc.DrawRoundedRectangle(favour ? Paint(245, 179, 1, 24) : Paint(255, 255, 255, 0x0E),
@@ -231,30 +236,24 @@ public sealed partial class GoldFeverGame
                 Text(dc, "Empty slot", row.X + 14 * u, row.Y + 30 * u, 12.5 * u, Muted);
             }
 
+            // the card's two actions: the write (or the tick that replaces it) and the load. A tall
+            // card stacks them on the right, a short one keeps them side by side
             double bw = 104 * u, bh = Math.Min(42 * u, cardH - 16 * u);
+            double mid = row.Y + (cardH - bh) * 0.5;
             double bx = row.Right - bw - 14 * u;
-            bool stacked = cardH >= 96 * u;
-            if (stacked)
-            {
-                if (_slotSaveMode)
-                    Button(dc, $"slot.save:{slot}", new Rect(bx, row.Y + 12 * u, bw, bh),
-                        exists ? (slot == ActiveSlot ? "SAVE HERE" : "OVERWRITE") : "SAVE HERE", true, 12.5 * u,
-                        primary: favour);
-                if (exists)
-                    Button(dc, $"slot.load:{slot}", new Rect(bx, row.Y + 60 * u, bw, bh), "LOAD", true, 12.5 * u,
-                        primary: !_slotSaveMode && favour);
-            }
-            else
-            {
-                // a short card keeps both actions side by side on the right
-                if (_slotSaveMode)
-                    Button(dc, $"slot.save:{slot}", new Rect(bx, row.Y + (cardH - bh) * 0.5, bw, bh),
-                        exists ? "OVERWRITE" : "SAVE", true, 12.5 * u, primary: favour);
-                if (exists)
-                    Button(dc, $"slot.load:{slot}",
-                        new Rect(bx - bw - 8 * u, row.Y + (cardH - bh) * 0.5, bw, bh), "LOAD", true, 12.5 * u,
-                        primary: !_slotSaveMode && favour);
-            }
+            bool tall = cardH >= 96 * u;
+            Rect writeBox = new(bx, tall && exists ? row.Y + 12 * u : mid, bw, bh);
+            Rect loadBox = new(bx, tall && exists ? row.Y + 60 * u : mid, bw, bh);
+            if (exists && !tall && (canSave || written)) loadBox = new Rect(bx - bw - 8 * u, mid, bw, bh);
+
+            if (written)
+                Badge(dc, writeBox, "SAVED", C.Good, 12.5 * u);
+            else if (canSave)
+                Button(dc, $"slot.save:{slot}", writeBox,
+                    exists ? (running ? "SAVE HERE" : "OVERWRITE") : "SAVE HERE", true, 12.5 * u, primary: favour);
+
+            if (exists)
+                Button(dc, $"slot.load:{slot}", loadBox, "LOAD", true, 12.5 * u, primary: !_slotSaveMode && favour);
 
             y += cardH + gap;
         }

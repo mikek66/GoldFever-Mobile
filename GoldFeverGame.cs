@@ -39,6 +39,8 @@ public sealed partial class GoldFeverGame
     // ---- save slots ----
     public int ActiveSlot { get; set; }
     private ulong _slotSignature;
+    private double _slotClock;
+    private bool _slotMovedOn;
     private bool _slotSaveMode;
     private ScreenState _slotReturn = ScreenState.MainMenu;
 
@@ -88,6 +90,12 @@ public sealed partial class GoldFeverGame
 
         Audio = new AudioEngine();
         SoundSettings.Load(Audio);
+        Android.Util.Log.Info("GoldFever", $"sound: available={Audio.Available}, "
+                                         + $"volume={Audio.Volume:0.00}, on={Audio.Enabled}");
+
+        // the simulation raises cues, the mixer turns them into sound: without this line the mine
+        // has no voice at all and only the HUD's own clicks are heard
+        Game.Sound += (cue, gain, pitch) => Audio.Play(cue, gain, pitch);
 
         Game.ScreenChanged += OnScreenChanged;
         Game.NewGame();
@@ -179,13 +187,43 @@ public sealed partial class GoldFeverGame
 
     // ------------------------------------------------------------------ saving
 
-    /// <summary>True when the shift has changed since its slot was written (something dug, bought...).</summary>
-    public bool ShiftMovedOn => ActiveSlot >= 1 && _slotSignature != SaveGame.ProgressSignature(Game);
+    /// <summary>
+    /// True when the shift has changed since its slot was written: something dug, bought, dropped or
+    /// sold, or the world simply kept running. The clock and the miner's own spot are left out of
+    /// <see cref="SaveGame.ProgressSignature"/> on purpose, so they are compared here: a shift that
+    /// only walked about for a while has still moved on and may be saved again.
+    /// </summary>
+    public bool ShiftMovedOn => ActiveSlot >= 1
+        && (_slotSignature != SaveGame.ProgressSignature(Game) || Game.ClockMinutes != _slotClock);
+
+    /// <summary>
+    /// Re-reads whether the shift has moved on. It walks the whole mine, so it runs when the slots
+    /// card opens and after every write or load — never once per painted frame.
+    /// </summary>
+    private void RefreshSlotMovedOn() => _slotMovedOn = ShiftMovedOn;
+
+    /// <summary>Notes that the running shift and its slot are back in step (after a write or a load).</summary>
+    private void SyncSlotMarkers()
+    {
+        _slotSignature = SaveGame.ProgressSignature(Game);
+        _slotClock = Game.ClockMinutes;
+        _slotMovedOn = false;
+    }
+
+    /// <summary>Detaches the running shift from any slot: a brand-new shift, or quitting to the title.</summary>
+    private void ClearActiveSlot()
+    {
+        ActiveSlot = 0;
+        _slotSignature = 0;
+        _slotClock = 0;
+        _slotMovedOn = false;
+    }
 
     private void OpenSlots(bool saveMode, ScreenState returnTo)
     {
         _slotSaveMode = saveMode;
         _slotReturn = returnTo;
+        RefreshSlotMovedOn();
         Game.SetScreen(ScreenState.Slots);
     }
 
@@ -193,7 +231,7 @@ public sealed partial class GoldFeverGame
     private void AutoSaveActiveSlot()
     {
         if (ActiveSlot < 1) return;
-        if (SaveGame.Save(Game, ActiveSlot)) _slotSignature = SaveGame.ProgressSignature(Game);
+        if (SaveGame.Save(Game, ActiveSlot)) SyncSlotMarkers();
     }
 
     /// <summary>The slot the panel points at: the running shift's, else the last played, else a free one.</summary>
@@ -213,8 +251,7 @@ public sealed partial class GoldFeverGame
 
     private void StartNewShift()
     {
-        ActiveSlot = 0;
-        _slotSignature = 0;
+        ClearActiveSlot();
         Game.NewGame();
         Game.SetScreen(ScreenState.Playing);
     }
@@ -225,7 +262,7 @@ public sealed partial class GoldFeverGame
         if (SaveGame.Load(Game, slot))
         {
             ActiveSlot = slot;
-            _slotSignature = SaveGame.ProgressSignature(Game);
+            SyncSlotMarkers();
             Game.SetScreen(ScreenState.Playing);
             Game.ShowToast($"Slot {slot} loaded — day {Game.Day}", 2.2);
         }
@@ -240,8 +277,10 @@ public sealed partial class GoldFeverGame
         if (!SaveGame.ValidSlot(slot)) return;
         if (SaveGame.Save(Game, slot))
         {
+            // the panel redraws from here on with the card up to date: its SAVE button gives way to
+            // the "SAVED" tick, and the row's day, clock, cash and pack are read back from the slot
             ActiveSlot = slot;
-            _slotSignature = SaveGame.ProgressSignature(Game);
+            SyncSlotMarkers();
             Game.ShowToast($"Shift written to slot {slot}", 2.2);
         }
         else

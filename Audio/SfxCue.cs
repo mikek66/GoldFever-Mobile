@@ -80,4 +80,32 @@ public enum SfxCue
 
     /// <summary>The day ended / a new day began.</summary>
     Sleep,
+
+    // ---- what the pickaxe went into: the mine is made of very different stuff, and the bit tells
+    //      the miner what is in front of him before he opens it (new cues are appended, so the noise
+    //      seeds of the recipes above never change) ----
+
+    /// <summary>The pickaxe bit into soft ground: dirt, sand, clay, mud or grass.</summary>
+    PickDirt,
+
+    /// <summary>The pickaxe bit into timber: a hollow knock instead of a chip.</summary>
+    PickWood,
+
+    /// <summary>The pickaxe rang on an ore vein in the rock.</summary>
+    PickOre,
+
+    /// <summary>The pickaxe chimed on a gem or an ancient artifact.</summary>
+    PickGem,
+
+    /// <summary>The pickaxe hit nothing at all: air whistling past the blade.</summary>
+    PickWhiff,
+
+    /// <summary>Loose ground came away: a soft, muffled collapse.</summary>
+    DirtBreak,
+
+    /// <summary>Timber gave way: a crack with dry snaps after it.</summary>
+    WoodBreak,
+
+    /// <summary>A gem broke out of its seam: bright shards ringing away.</summary>
+    GemBreak,
 }

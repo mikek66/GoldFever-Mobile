@@ -73,8 +73,8 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// Eats one pepperoni / bread roll for +40 energy. Reached from the <c>F</c> key, the on-screen
-    /// Eat button and the food slot on the build wheel.
+    /// Eats one pepperoni / bread roll for +40 energy. Reached from the <c>F</c> key and the food
+    /// slot on the item wheel (the on-screen USE wheel on the phone).
     /// </summary>
     public bool TryEatBread()
     {

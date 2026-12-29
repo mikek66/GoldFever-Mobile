@@ -15,7 +15,12 @@ namespace GoldFever.Rendering;
 /// </summary>
 public sealed partial class WorldView
 {
-    private const double JoystickDeadZone = 0.16;
+    // The stick ignores a wobble around its centre and then stretches the rest of the travel back
+    // over 0..1, so a resting thumb reads as a clean stop while the ring's limit still means full
+    // speed. Sideways gets the wider band: a thumb naturally rolls a little left and right while it
+    // holds the stick up or down, and that wobble should not steer the miner.
+    private const double JoystickDeadZoneX = 0.30;
+    private const double JoystickDeadZoneY = 0.22;
 
     /// <summary>One dp: the HUD and the joystick scale their sizes with the screen density.</summary>
     public static double UiScale { get; set; } = 1;
@@ -144,11 +149,24 @@ public sealed partial class WorldView
         // full speed is reached a little before the ring's edge, so a thumb never has to be dragged
         // right out to the rim just to walk at a decent pace
         double travel = JoystickRadius * 0.72;
-        Input.VJoyX = C.Clamp(delta.X / travel, -1, 1);
         // the stick reads like the keyboard's S / Down arrow when it is pushed down the screen:
         // InputState.MoveY is positive downwards, which is what climbing down a ladder, crawling
         // and swinging the pickaxe at the floor all key off
-        Input.VJoyY = C.Clamp(delta.Y / travel, -1, 1);
-        Input.VJoyActive = Math.Abs(Input.VJoyX) > JoystickDeadZone || Math.Abs(Input.VJoyY) > JoystickDeadZone;
+        Input.VJoyX = StickAxis(delta.X / travel, JoystickDeadZoneX);
+        Input.VJoyY = StickAxis(delta.Y / travel, JoystickDeadZoneY);
+        Input.VJoyActive = Input.VJoyX != 0 || Input.VJoyY != 0;
+    }
+
+    /// <summary>
+    /// Turns a raw stick offset into a speed fraction: a push inside the dead band reads as a clean
+    /// zero, and whatever is left of the travel is stretched back over the full 0..1, so the rim is
+    /// still full speed but the first part of the push only creeps.
+    /// </summary>
+    private static double StickAxis(double raw, double deadZone)
+    {
+        double magnitude = Math.Abs(raw);
+        if (magnitude <= deadZone) return 0;
+        double pushed = C.Clamp((magnitude - deadZone) / (1 - deadZone), 0, 1);
+        return raw < 0 ? -pushed : pushed;
     }
 }

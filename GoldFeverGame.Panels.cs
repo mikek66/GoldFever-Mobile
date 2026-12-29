@@ -30,12 +30,16 @@ public sealed partial class GoldFeverGame
         // ---- header ----
         GameFont.Draw(dc, "TRADING POST", card.X + 22 * u, card.Y + 38 * u, 0.34 * u);
         FormattedText cash = Plain($"${Game.Cash:N0}", 18 * u, Gold);
-        dc.DrawText(cash, new Point(card.Right - cash.Width - 128 * u, card.Y + 14 * u));
-        Text(dc, $"pack {Game.Pack.UsedSlots}/{Game.Pack.Capacity}", card.Right - 128 * u, card.Y + 36 * u, 11.5 * u, Muted);
+        dc.DrawText(cash, new Point(card.Right - cash.Width - 164 * u, card.Y + 14 * u));
+        // the pack line is right-aligned with the cash, clear of the sell-haul button beside it
+        FormattedText pack = Plain($"pack {Game.Pack.UsedSlots}/{Game.Pack.Capacity}", 11.5 * u, Muted);
+        dc.DrawText(pack, new Point(card.Right - pack.Width - 164 * u, card.Y + 36 * u));
 
-        Button(dc, "store.sellhaul", new Rect(card.Right - 116 * u, card.Y + 12 * u, 100 * u, 42 * u),
-            "SELL HAUL", Game.Pack.LootValue() > 0, 12.5 * u, primary: Game.Pack.LootValue() > 0);
-        Button(dc, "store.close", new Rect(card.Right - 116 * u, card.Y + 60 * u, 100 * u, 36 * u), "CLOSE", true, 12.5 * u);
+        // the shortcut names what the whole haul would fetch, the same way the pack rows below do
+        int haul = Game.Pack.LootValue();
+        Rect sellHaul = new(card.Right - 152 * u, card.Y + 12 * u, 136 * u, 42 * u);
+        Button(dc, "store.sellhaul", sellHaul, SellAllLabel("SELL HAUL", haul), haul > 0, 12.5 * u, primary: haul > 0);
+        Button(dc, "store.close", new Rect(sellHaul.X, card.Y + 60 * u, sellHaul.Width, 36 * u), "CLOSE", true, 12.5 * u);
 
         // ---- the scrollable list ----
         Rect list = new(card.X + 14 * u, card.Y + 104 * u, w - 28 * u, card.Bottom - card.Y - 104 * u - 12 * u);
@@ -120,26 +124,34 @@ public sealed partial class GoldFeverGame
             row.X + 56 * u, row.Y + 27 * u, 11 * u, Muted);
 
         double bw = 84 * u, bh = 34 * u, gap = 6 * u;
-        double bx = row.Right - bw - 10 * u;
+        double allW = 116 * u;                       // the sell-all button carries its price tag
+        double right = row.Right - 10 * u;
 
         if (!info.IsSupply)
         {
-            Button(dc, $"store.sellall:{kind}", new Rect(bx, row.Y + 11 * u, bw, bh), "SELL ALL", true, 11.5 * u);
-            Button(dc, $"store.sell:{kind}", new Rect(bx - bw - gap, row.Y + 11 * u, bw, bh), "SELL 1", true, 11.5 * u,
+            Button(dc, $"store.sellall:{kind}", new Rect(right - allW, row.Y + 11 * u, allW, bh),
+                SellAllLabel("SELL ALL", Items.SellValue(kind) * count), true, 11.5 * u);
+            Button(dc, $"store.sell:{kind}", new Rect(right - allW - gap - bw, row.Y + 11 * u, bw, bh), "SELL 1", true, 11.5 * u,
                 primary: true);
         }
         else
         {
             bool canBuy = Game.CanBuySupply(kind);
-            Button(dc, $"store.buy:{kind}", new Rect(bx, row.Y + 11 * u, bw, bh),
+            Button(dc, $"store.buy:{kind}", new Rect(right - bw, row.Y + 11 * u, bw, bh),
                 kind == ItemKind.Oil ? $"${info.Value}" : $"BUY {info.Value}", canBuy, 11.5 * u, primary: canBuy);
-            Button(dc, $"store.sellsupply:{kind}", new Rect(bx - bw - gap, row.Y + 11 * u, bw, bh), "SELL 1", true, 11.5 * u);
-            Button(dc, $"store.sellsupplyall:{kind}", new Rect(bx - (bw + gap) * 2, row.Y + 11 * u, bw, bh),
-                "SELL ALL", true, 11.5 * u);
+            Button(dc, $"store.sellsupply:{kind}", new Rect(right - bw - gap - bw, row.Y + 11 * u, bw, bh), "SELL 1", true, 11.5 * u);
+            Button(dc, $"store.sellsupplyall:{kind}", new Rect(right - (bw + gap) * 2 - allW, row.Y + 11 * u, allW, bh),
+                SellAllLabel("SELL ALL", Items.BuyBackPrice(kind) * count), true, 11.5 * u);
         }
 
         return y + rowH + 6 * u;
     }
+
+    /// <summary>
+    /// The label of a sell-all button: the cash it would pay, up front, so the row says what the
+    /// whole stack is worth before the finger lands on it. Nothing to sell leaves the plain label.
+    /// </summary>
+    private static string SellAllLabel(string label, int total) => total > 0 ? $"{label} ${total:N0}" : label;
 
     /// <summary>The gear: five upgrade lines plus the two installations, each a row with its price.</summary>
     private double DrawGearSection(DrawingContext dc, Rect list, double y, double u)
