@@ -110,10 +110,17 @@ public static class C
 
     public static SolidColorBrush Brush(Color c)
     {
+        // brushes are frozen and never mutated once made, and the HUD and the particles ask for the
+        // same few colours thousands of times a second, so each colour is built once and shared
+        int argb = c.ToArgb();
+        if (BrushCache.TryGetValue(argb, out SolidColorBrush? known)) return known;
         SolidColorBrush b = new(c);
         b.Freeze();
+        BrushCache[argb] = b;
         return b;
     }
+
+    private static readonly Dictionary<int, SolidColorBrush> BrushCache = new();
 
     public static SolidColorBrush Brush(byte r, byte g, byte b, byte a = 255)
         => Brush(Color.FromArgb(a, r, g, b));

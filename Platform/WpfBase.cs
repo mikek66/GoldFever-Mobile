@@ -291,7 +291,21 @@ namespace System.Windows.Media
         }
     }
 
-    /// <summary>Radial gradient (the lantern pool, glows and the title vignette).</summary>
+    /// <summary>
+    /// The frame counter behind <see cref="RadialGradientBrush"/>: one drawing context is one pass,
+    /// and a gradient may only be moved once per pass.
+    /// </summary>
+    internal static class DrawPass
+    {
+        public static int Generation;
+    }
+
+    /// <summary>
+    /// Radial gradient (the lantern pool, glows and the title vignette). The native shader is built
+    /// once at the origin with a unit radius and is then placed by a local matrix, so moving a light
+    /// or pulsing a glow writes a matrix into the existing shader instead of allocating a fresh
+    /// native <c>RadialGradient</c> — see <see cref="MoveTo"/>.
+    /// </summary>
     public sealed class RadialGradientBrush : Brush
     {
         public BrushMappingMode MappingMode { get; set; } = BrushMappingMode.RelativeToBoundingBox;
@@ -303,17 +317,38 @@ namespace System.Windows.Media
         public List<GradientStop> GradientStops { get; } = new();
 
         private Paint? _paint;
+        private RadialGradient? _shader;
+        private Matrix? _matrix;
+        private int _placedIn = -1;
 
         internal override Paint GetFillPaint()
         {
-            if (_paint != null) return _paint;
-            Paint paint = new(PaintFlags.AntiAlias);
-            paint.SetStyle(Paint.Style.Fill);
+            if (_paint == null)
+            {
+                _paint = new Paint(PaintFlags.AntiAlias);
+                _paint.SetStyle(Paint.Style.Fill);
+            }
             if (GradientStops.Count == 0)
             {
-                PaintColor.Set(paint, 0);
-                return _paint = paint;
+                _shader = null;
+                PaintColor.Set(_paint, 0);
+                return _paint;
             }
+
+            // A shader's local matrix is shared by every draw op it has already been recorded into, so
+            // a pooled brush that is moved and drawn again inside the same pass gets a fresh shader
+            // instead of dragging the earlier draw along with it. Between passes the previous frame's
+            // display list is gone, so the same shader is simply moved again — no new native object.
+            if (_shader == null || _placedIn == DrawPass.Generation) _shader = BuildShader();
+            _placedIn = DrawPass.Generation;
+            ApplyPlacement();
+            _paint.SetShader(_shader);
+            return _paint;
+        }
+
+        /// <summary>The unit circle at the origin: every use of this brush is that circle scaled onto its own centre and radii.</summary>
+        private RadialGradient BuildShader()
+        {
             int count = GradientStops.Count;
             int[] colors = new int[count];
             float[] positions = new float[count];
@@ -324,20 +359,32 @@ namespace System.Windows.Media
             }
             Array.Sort(positions, colors);
             if (positions[count - 1] <= 0) positions[count - 1] = 1e-4f;
+            return new RadialGradient(0f, 0f, 1f, colors, positions, Shader.TileMode.Clamp!);
+        }
 
-            double rx = Math.Max(0.01, RadiusX), ry = Math.Max(0.01, RadiusY);
-            RadialGradient shader = new(
-                (float)Center.X, (float)Center.Y, (float)rx,
-                colors, positions, Shader.TileMode.Clamp!);
-            if (Math.Abs(rx - ry) > 0.01)
-            {
-                // WPF allows an elliptical radius, Android a circular one: squash the shader space
-                using Matrix squash = new();
-                squash.SetScale(1f, (float)(ry / rx), (float)Center.X, (float)Center.Y);
-                shader.SetLocalMatrix(squash);
-            }
-            paint.SetShader(shader);
-            return _paint = paint;
+        /// <summary>
+        /// Moves and resizes an already-built radial gradient: the same shader, a new local matrix.
+        /// WPF allows an elliptical radius and Android a circular one, so the matrix scales the unit
+        /// circle by (RadiusX, RadiusY) and translates it onto the centre. Call it every frame on a
+        /// pooled brush instead of building a new brush: no native shader, no managed garbage. The
+        /// matrix is written when the brush is next drawn (see <see cref="GetFillPaint"/>).
+        /// </summary>
+        public void MoveTo(Point center, double radiusX, double radiusY)
+        {
+            Center = center;
+            GradientOrigin = center;
+            RadiusX = radiusX;
+            RadiusY = radiusY;
+        }
+
+        private void ApplyPlacement()
+        {
+            float rx = (float)Math.Max(0.01, RadiusX), ry = (float)Math.Max(0.01, RadiusY);
+            Matrix m = _matrix ??= new Matrix();
+            m.Reset();
+            m.SetScale(rx, ry);
+            m.PostTranslate((float)Center.X, (float)Center.Y);
+            _shader!.SetLocalMatrix(m);
         }
     }
 }

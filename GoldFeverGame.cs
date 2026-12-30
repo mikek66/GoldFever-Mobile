@@ -345,10 +345,26 @@ public sealed partial class GoldFeverGame
         GameFont.Draw(dc, text, cx - w * 0.5, baselineY, scale);
     }
 
-    /// <summary>Ordinary text (the labels, prices and hints) in the system font.</summary>
+    /// <summary>
+    /// Ordinary text (the labels, prices and hints) in the system font. The HUD and the cards draw
+    /// the same labels every frame and a FormattedText owns an Android paint and measures its
+    /// string, so finished ones are kept by text, size and colour; the clock, the purse and a fading
+    /// toast simply make a new entry, and the cache empties itself before it can grow without bound.
+    /// </summary>
     private static FormattedText Plain(string text, double size, Brush brush)
-        => new(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            UiFace, size, brush, 1.0);
+    {
+        int colour = brush is SolidColorBrush solid ? solid.Color.ToArgb() : Colors.White.ToArgb();
+        (string Text, double Size, int Colour) key = (text, size, colour);
+        if (TextCache.TryGetValue(key, out FormattedText? cached)) return cached;
+        if (TextCache.Count >= TextCacheLimit) TextCache.Clear();
+        FormattedText made = new(text, System.Globalization.CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight, UiFace, size, brush, 1.0);
+        TextCache[key] = made;
+        return made;
+    }
+
+    private const int TextCacheLimit = 512;
+    private static readonly Dictionary<(string Text, double Size, int Colour), FormattedText> TextCache = new();
 
     private void Text(DrawingContext dc, string text, double x, double y, double size, Brush brush)
         => dc.DrawText(Plain(text, size, brush), new Point(x, y));

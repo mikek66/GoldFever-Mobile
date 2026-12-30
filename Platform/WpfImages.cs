@@ -262,15 +262,19 @@ namespace System.Windows.Media.Imaging
 
     /// <summary>
     /// A bitmap the game paints into pixel by pixel - the fog-of-war minimap. The pixels live in an
-    /// unmanaged buffer so WPF's Lock / BackBuffer / Unlock pattern works unchanged; the Android
-    /// bitmap is rebuilt from that buffer the next time the map is drawn.
+    /// unmanaged buffer so WPF's Lock / BackBuffer / Unlock pattern works unchanged. The Android
+    /// bitmap is created once and the changed rectangle is written straight into it, so following a
+    /// moving marker costs a few hundred pixels of upload instead of a fresh 216 x 653 bitmap (and a
+    /// quarter of a megabyte of managed pixels) every time the map moves.
     /// </summary>
     public sealed class WriteableBitmap : BitmapSource
     {
         private readonly IntPtr _buffer;
         private readonly int _width, _height;
         private Bitmap? _bitmap;
+        private int[]? _scratch;
         private bool _dirty = true;
+        private Int32Rect _dirtyRect;   // the region still waiting to be uploaded, in bitmap pixels
 
         public WriteableBitmap(int pixelWidth, int pixelHeight, double dpiX, double dpiY,
             PixelFormat pixelFormat, BitmapPalette? palette)
@@ -278,6 +282,7 @@ namespace System.Windows.Media.Imaging
         {
             _width = pixelWidth;
             _height = pixelHeight;
+            _dirtyRect = new Int32Rect(0, 0, pixelWidth, pixelHeight);
             _buffer = Marshal.AllocHGlobal(pixelWidth * pixelHeight * 4);
             for (int i = 0; i < pixelWidth * pixelHeight; i++) Marshal.WriteInt32(_buffer, i * 4, 0);
         }
@@ -288,16 +293,52 @@ namespace System.Windows.Media.Imaging
         public void Lock() { }
         public void Unlock() { }
 
-        public void AddDirtyRect(Int32Rect dirtyRect) => _dirty = true;
+        /// <summary>
+        /// Notes that a rectangle of the buffer changed. Rects accumulate until the next draw, which
+        /// uploads their union, so a map that repaints two small areas still uploads one block.
+        /// </summary>
+        public void AddDirtyRect(Int32Rect dirtyRect)
+        {
+            if (dirtyRect.Width <= 0 || dirtyRect.Height <= 0) return;
+            if (!_dirty)
+            {
+                _dirty = true;
+                _dirtyRect = dirtyRect;
+                return;
+            }
+            int x0 = Math.Min(_dirtyRect.X, dirtyRect.X), y0 = Math.Min(_dirtyRect.Y, dirtyRect.Y);
+            int x1 = Math.Max(_dirtyRect.X + _dirtyRect.Width, dirtyRect.X + dirtyRect.Width);
+            int y1 = Math.Max(_dirtyRect.Y + _dirtyRect.Height, dirtyRect.Y + dirtyRect.Height);
+            _dirtyRect = new Int32Rect(x0, y0, x1 - x0, y1 - y0);
+        }
 
         internal override Bitmap Materialize()
         {
-            if (_bitmap != null && !_dirty) return _bitmap;
-            int[] pixels = new int[_width * _height];
-            Marshal.Copy(_buffer, pixels, 0, pixels.Length);
-            _bitmap = CreateBitmapFrom(pixels, _width, _height);
+            // a mutable bitmap, created once: every later update writes into it with SetPixels
+            Bitmap bitmap = _bitmap ??= Bitmap.CreateBitmap(_width, _height, Bitmap.Config.Argb8888!)
+                ?? throw new InvalidOperationException("Android refused to create the bitmap.");
+            if (!_dirty) return bitmap;
+
+            int x = Math.Clamp(_dirtyRect.X, 0, Math.Max(0, _width - 1));
+            int y = Math.Clamp(_dirtyRect.Y, 0, Math.Max(0, _height - 1));
+            int w = Math.Max(1, Math.Min(_dirtyRect.Width, _width - x));
+            int h = Math.Max(1, Math.Min(_dirtyRect.Height, _height - y));
+
+            // one reusable row buffer: the changed rows are copied out of the unmanaged buffer and
+            // handed to the bitmap in a single SetPixels call
+            int count = w * h;
+            int[] scratch = _scratch ??= new int[count];
+            if (scratch.Length < count) scratch = _scratch = new int[count];
+            for (int row = 0; row < h; row++)
+            {
+                IntPtr source = IntPtr.Add(_buffer, ((y + row) * _width + x) * 4);
+                Marshal.Copy(source, scratch, row * w, w);
+            }
+            bitmap.SetPixels(scratch, 0, w, x, y, w, h);
+
             _dirty = false;
-            return _bitmap;
+            _dirtyRect = default;
+            return bitmap;
         }
 
         internal override int[]? Buffer => null;

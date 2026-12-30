@@ -45,7 +45,7 @@ public sealed partial class GoldFeverGame
         Rect list = new(card.X + 14 * u, card.Y + 104 * u, w - 28 * u, card.Bottom - card.Y - 104 * u - 12 * u);
         _storeList = list;               // the touch code drags the list from anywhere inside this
 
-        dc.PushClip(new RectangleGeometry(list));
+        dc.PushClip(list);               // a rectangle clip, so the canvas keeps it a ClipRect
         _hitClip = list;                 // a row that is half scrolled away keeps only its visible half
         double y = list.Y + 2 * u - _storeScroll;
         y = DrawPackSection(dc, list, y, u);

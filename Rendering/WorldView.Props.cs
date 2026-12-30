@@ -24,20 +24,29 @@ public sealed partial class WorldView
         GameFont.Draw(dc, text, cx - w * 0.5, baselineY - 1, scale, 3);
     }
 
+    /// <summary>
+    /// The glows the scene throws (the camp fire, the lamps, torches, pumps, the lift car) are all
+    /// the same few stops with a different colour and alpha, so each distinct glow is built once and
+    /// kept: every frame then only moves the pooled brush onto its light with MoveTo, which costs a
+    /// matrix write instead of a new native radial shader per light per frame.
+    /// </summary>
+    private readonly Dictionary<long, RadialGradientBrush> _glowBrushes = new();
+
     private void Glow(DrawingContext dc, double cx, double cy, double radius, Color color, byte alpha)
     {
-        RadialGradientBrush b = new()
+        alpha = (byte)Math.Min(252, (alpha + 2) & ~3);       // whole steps of 4/255: a flicker, not a repaint
+        long key = ((long)color.R << 24) | ((long)color.G << 16) | ((long)color.B << 8) | alpha;
+        if (!_glowBrushes.TryGetValue(key, out RadialGradientBrush? b))
         {
-            MappingMode = BrushMappingMode.Absolute,
-            Center = new Point(cx, cy),
-            GradientOrigin = new Point(cx, cy),
-            RadiusX = radius,
-            RadiusY = radius,
-        };
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, color.R, color.G, color.B), 0));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha / 3), color.R, color.G, color.B), 0.5));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1));
-        b.Freeze();
+            if (_glowBrushes.Count > 96) _glowBrushes.Clear();
+            b = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute };
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, color.R, color.G, color.B), 0));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha / 3), color.R, color.G, color.B), 0.5));
+            b.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1));
+            b.Freeze();
+            _glowBrushes[key] = b;
+        }
+        b.MoveTo(new Point(cx, cy), radius, radius);
         dc.DrawRectangle(b, null, new Rect(cx - radius, cy - radius, radius * 2, radius * 2));
     }
 

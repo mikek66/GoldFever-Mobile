@@ -167,12 +167,15 @@ namespace System.Windows.Media
 
     /// <summary>
     /// A run of text with a size and a brush. WPF measures it with <see cref="Width"/> /
-    /// <see cref="Height"/> before drawing; Android's paint does the same job directly.
+    /// <see cref="Height"/> before drawing; Android's paint does the same job directly. Both are
+    /// measured once here, because the HUD asks for them several times while laying a label out.
     /// </summary>
     public sealed class FormattedText
     {
         private readonly Paint _paint = new(PaintFlags.AntiAlias | PaintFlags.SubpixelText);
         private readonly Paint.FontMetrics _metrics;
+        private readonly double _width;
+        private readonly double _height;
 
         public FormattedText(string text, CultureInfo culture, FlowDirection flowDirection,
             Typeface typeface, double emSize, Brush foreground, double pixelsPerDip)
@@ -183,12 +186,14 @@ namespace System.Windows.Media
             _paint.TextSize = (float)emSize;
             PaintColor.Set(_paint, foreground is SolidColorBrush solid ? solid.Color.ToArgb() : Colors.White.ToArgb());
             _metrics = _paint.GetFontMetrics()!;
+            _width = _paint.MeasureText(text);
+            _height = Math.Max(1, _metrics.Descent - _metrics.Ascent);
         }
 
         public string Text { get; }
         public Brush Foreground { get; }
-        public double Width => _paint.MeasureText(Text);
-        public double Height => Math.Max(1, _metrics.Descent - _metrics.Ascent);
+        public double Width => _width;
+        public double Height => _height;
 
         internal Paint Paint => _paint;
         /// <summary>Distance from the top of the line down to the baseline.</summary>
@@ -218,6 +223,7 @@ namespace System.Windows.Media
         {
             _canvas = canvas;
             _imagePaint.SetStyle(Paint.Style.Fill);
+            DrawPass.Generation++;          // one context is one frame: gradients may move once per frame
         }
 
         // ------------------------------------------------------------------ shapes

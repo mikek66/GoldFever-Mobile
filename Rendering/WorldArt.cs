@@ -45,7 +45,7 @@ internal static class WorldArt
                 {
                     // bridge planks wear the wooden girders from the right edge of Sheet4, drawn one
                     // per tile so a run of planks reads as a single continuous span across the gap
-                    Sprite girder = SpriteAtlas.Get(Tiles.SpriteName(t, cell.Variant, cell.Ore));
+                    Sprite girder = ResolveTileSprite(world, x, y, cell);
                     double bw = C.TS * 1.08;
                     double bh = bw / girder.Aspect;
                     dc.DrawImage(girder.Bitmap, new Rect(px + C.TS * 0.5 - bw * 0.5, py - 2, bw, bh));
@@ -102,17 +102,10 @@ internal static class WorldArt
                     end++;
                 }
 
-                Sprite deep = SpriteAtlas.Get(Tiles.SpriteName(TileType.Water, world.Cells[x, y].Variant, 0));
+                Sprite deep0 = DeepSprite(world.Cells[x, y].Variant);
                 double span = Math.Min(bottom - top, C.TS * 3);   // keep the texture from being stretched down a whole flooded shaft
-                ImageBrush texture = new(DeepTexture(deep))
-                {
-                    TileMode = TileMode.FlipXY,         // mirrored tiles join without a seam down the shelf
-                    Stretch = Stretch.Fill,
-                    ViewportUnits = BrushMappingMode.Absolute,
-                    Viewport = new Rect(0, top, C.TS, span),
-                };
-                texture.Freeze();
-                dc.DrawRectangle(texture, null, new Rect(x * C.TS, top, (end - x + 1) * C.TS, bottom - top));
+                dc.DrawRectangle(DeepBrush(deep0, top, span), null,
+                    new Rect(x * C.TS, top, (end - x + 1) * C.TS, bottom - top));
                 x = end;
             }
         }
@@ -158,7 +151,7 @@ internal static class WorldArt
         double fill = C.Clamp(cell.Water, 0.0, 1.0);
         double h = C.TS * fill;
         double top = py + C.TS - h;
-        Sprite wave = SpriteAtlas.Get(Tiles.WaterTopSprite(cell.Variant));
+        Sprite wave = WaveSprite(cell.Variant);
         double crest = WaterCrestFraction(wave);
         double blockArt = Math.Max(1.0, wave.PixelH * (1 - crest));
         double scale = h / blockArt;   // the wave body is as deep as the water in the cell
@@ -166,7 +159,9 @@ internal static class WorldArt
         double dy = top - crestH;
         double clipTop = top - Math.Min(crestH, headroom);
         double artH = Math.Max(0.01, (wave.PixelH - WaveFootTrim) * scale);
-        dc.PushClip(new RectangleGeometry(new Rect(px - 1, clipTop, C.TS + 2, top - clipTop + h)));
+        // a rectangle clip, not a clipped path: the same rectangle, a canvas ClipRect instead of a
+        // native Path built and thrown away for every wave cell of every frame
+        dc.PushClip(new Rect(px - 1, clipTop, C.TS + 2, top - clipTop + h));
         dc.DrawImage(WaveTile(wave, blockArt), new Rect(px - 0.5, dy, C.TS + 1, artH));
         dc.Pop();
     }
@@ -208,6 +203,19 @@ internal static class WorldArt
 
     private static BitmapSource? _waterPlate;
     private static readonly Dictionary<string, double> WaterCrests = new();
+
+    // The sprite lookups a frame would otherwise repeat for every water cell, ladder rung and bridge
+    // plank: each sprite is resolved once from the atlas and then held by its index (variant) here,
+    // so painting the mine no longer builds the sprite name strings the atlas is keyed by.
+    private static readonly Sprite?[] DeepSprites = new Sprite?[5];
+    private static readonly Sprite?[] WaveSprites = new Sprite?[6];
+    private static Sprite? _ladderSprite;
+
+    private static Sprite DeepSprite(byte variant)
+        => DeepSprites[variant % 5] ??= SpriteAtlas.Get(Tiles.SpriteName(TileType.Water, variant, 0));
+
+    private static Sprite WaveSprite(byte variant)
+        => WaveSprites[variant % 6] ??= SpriteAtlas.Get(Tiles.WaterTopSprite(variant));
 
     /// <summary>
     /// The flat dark water plate the sheet now carries for backing the water tiles, cropped inside
@@ -256,6 +264,7 @@ internal static class WorldArt
 
     private static readonly Dictionary<string, BitmapSource> WaveTiles = new();
     private static readonly Dictionary<string, BitmapSource> DeepTextures = new();
+    private static readonly Dictionary<(string, int, int), ImageBrush> DeepBrushes = new();
 
     /// <summary>
     /// Middle tile-wide part of a wave sprite (crest included), cut out so an edge of the tile can
@@ -288,20 +297,47 @@ internal static class WorldArt
         return crop;
     }
 
+    /// <summary>
+    /// The mirrored texture brush that stretches one deep-water tile across the shelf it belongs to.
+    /// An ImageBrush owns an Android BitmapShader, so a settled pool keeps the brush it was drawn
+    /// with (keyed by the sprite and the quarter-pixel shelf it covers) instead of building a fresh
+    /// one for every shelf of every frame.
+    /// </summary>
+    private static ImageBrush DeepBrush(Sprite deep, double top, double span)
+    {
+        int topKey = (int)Math.Round(top * 4.0), spanKey = (int)Math.Round(span * 4.0);
+        if (DeepBrushes.TryGetValue((deep.Name, topKey, spanKey), out ImageBrush? known)) return known;
+
+        if (DeepBrushes.Count > 128) DeepBrushes.Clear();
+        ImageBrush texture = new(DeepTexture(deep))
+        {
+            TileMode = TileMode.FlipXY,         // mirrored tiles join without a seam down the shelf
+            Stretch = Stretch.Fill,
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = new Rect(0, topKey / 4.0, C.TS, spanKey / 4.0),
+        };
+        texture.Freeze();
+        DeepBrushes[(deep.Name, topKey, spanKey)] = texture;
+        return texture;
+    }
+
+    private static readonly Dictionary<byte, RadialGradientBrush> ArtifactGlows = new();
+
     private static void DrawArtifactGlow(DrawingContext dc, double cx, double cy, double time, int seed)
     {
         double pulse = 0.45 + 0.35 * Math.Sin(time * 3.2 + seed);
-        RadialGradientBrush glow = new()
+        // the glow's only variable is its alpha, so the brush is pooled by it and simply moved onto
+        // the relic: a glowing artifact costs a matrix write a frame, not a native radial shader
+        byte alpha = (byte)Math.Min(252, ((int)(150 * pulse) + 2) & ~3);
+        if (!ArtifactGlows.TryGetValue(alpha, out RadialGradientBrush? glow))
         {
-            MappingMode = BrushMappingMode.Absolute,
-            Center = new Point(cx, cy),
-            GradientOrigin = new Point(cx, cy),
-            RadiusX = C.TS * 0.95,
-            RadiusY = C.TS * 0.95,
-        };
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(150 * pulse), 255, 214, 110), 0));
-        glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 214, 110), 1));
-        glow.Freeze();
+            glow = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute };
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, 255, 214, 110), 0));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 214, 110), 1));
+            glow.Freeze();
+            ArtifactGlows[alpha] = glow;
+        }
+        glow.MoveTo(new Point(cx, cy), C.TS * 0.95, C.TS * 0.95);
         dc.DrawRectangle(glow, null, new Rect(cx - C.TS, cy - C.TS, C.TS * 2, C.TS * 2));
     }
 
@@ -332,7 +368,7 @@ internal static class WorldArt
 
     private static void DrawLadder(DrawingContext dc, MineWorld world, int x, int y, double px, double py)
     {
-        Sprite ladder = SpriteAtlas.Get("ladder");
+        Sprite ladder = _ladderSprite ??= SpriteAtlas.Get("ladder");
         if (_ladderTop == null)
         {
             _ladderTop = CropY(ladder.Bitmap, 0.0, 0.5);

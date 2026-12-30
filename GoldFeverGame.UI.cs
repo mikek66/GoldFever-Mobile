@@ -25,7 +25,9 @@ public sealed partial class GoldFeverGame
     /// <summary>Paints one frame: the world, the HUD over it, then whatever card is open.</summary>
     public void Draw(DrawingContext dc)
     {
-        dc.DrawRectangle(Paint(9, 11, 14), null, new Rect(0, 0, Width, Height));
+        // the world view floods the screen with its own backdrop (the cave, the sky, the mine), so
+        // there is no clear of our own to do first: painting one only to cover it again every frame
+        // was a full-screen fill for nothing
         _hits.Clear();
         _hitClip = null;
         _hitsEnabled = true;

@@ -21,8 +21,21 @@ public sealed class GameView : View
 {
     private const string LogTag = "GoldFever";
 
+    /// <summary>
+    /// The simulation and the renderer are both built for 60 Hz, so the loop paces itself to that: on
+    /// a panel that refreshes faster (120 Hz phones are common) it drops the vsyncs that fall inside
+    /// the current frame instead of doing twice the work for nothing. The pacing is done in
+    /// <see cref="OnVsync"/>, never by skipping a draw inside <see cref="OnDraw"/>.
+    /// </summary>
+    private const long FramePeriodNanos = 16_666_667;   // one 60 Hz frame
+    private const long SkipToleranceNanos = 1_000_000;   // 1 ms: a 60 Hz panel is never skipped
+
     private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly Choreographer.IFrameCallback _frameTicker;
     private double _lastFrame;
+    private long _nextFrameNanos;
+    private Choreographer? _choreographer;
+    private bool _framePending;
     private GoldFeverGame? _game;
     private bool _running;
     private bool _started;
@@ -37,6 +50,7 @@ public sealed class GameView : View
         SetWillNotDraw(false);
         KeepScreenOn = true;
         SetBackgroundColor(Android.Graphics.Color.Rgb(9, 11, 14));
+        _frameTicker = new FrameTicker(this);
     }
 
     /// <summary>Builds the game once the surface exists, so the first frame already has a viewport.</summary>
@@ -57,6 +71,7 @@ public sealed class GameView : View
 
         _lastFrame = _clock.Elapsed.TotalSeconds;
         _running = true;
+        ScheduleFrame();
     }
 
     public void Resume()
@@ -64,10 +79,69 @@ public sealed class GameView : View
         _running = true;
         _clock.Restart();
         _lastFrame = 0;
+        _nextFrameNanos = 0;
+        ScheduleFrame();
         Invalidate();
     }
 
     public void Pause() => _running = false;
+
+    // ------------------------------------------------------------------ the frame loop
+
+    /// <summary>
+    /// One display vsync. The 60 Hz pacing lives here rather than in <see cref="OnDraw"/> on purpose:
+    /// a vsync that falls inside the current frame is dropped *without* invalidating the view. An
+    /// invalidated view re-records its whole display list, and a draw that skipped its work would
+    /// record an empty one — the framework would then show the bare background for that frame, which
+    /// is exactly the flash a limiter inside OnDraw produces. Leaving the invalidation out keeps the
+    /// last painted frame on the screen until the next one is due.
+    /// </summary>
+    private void OnVsync(long frameTimeNanos)
+    {
+        _framePending = false;
+        if (!_running) return;
+
+        if (_nextFrameNanos != 0 && frameTimeNanos + SkipToleranceNanos < _nextFrameNanos)
+        {
+            ScheduleFrame();                       // still inside the current 60 Hz frame
+            return;
+        }
+
+        _nextFrameNanos += FramePeriodNanos;
+        if (_nextFrameNanos <= frameTimeNanos) _nextFrameNanos = frameTimeNanos + FramePeriodNanos;
+
+        Invalidate();                              // paints in this same vsync's traversal
+        ScheduleFrame();
+    }
+
+    /// <summary>Asks the choreographer for the next vsync, at most one outstanding.</summary>
+    private void ScheduleFrame()
+    {
+        if (_framePending || !_running || !IsAttachedToWindow) return;
+        _framePending = true;
+        (_choreographer ??= Choreographer.Instance!).PostFrameCallback(_frameTicker);
+    }
+
+    /// <summary>Hands Android's vsync callback to the view.</summary>
+    private sealed class FrameTicker : Java.Lang.Object, Choreographer.IFrameCallback
+    {
+        private readonly GameView _view;
+        public FrameTicker(GameView view) => _view = view;
+        public void DoFrame(long frameTimeNanos) => _view.OnVsync(frameTimeNanos);
+    }
+
+    protected override void OnAttachedToWindow()
+    {
+        base.OnAttachedToWindow();
+        ScheduleFrame();
+    }
+
+    protected override void OnDetachedFromWindow()
+    {
+        _framePending = false;
+        _choreographer?.RemoveFrameCallback(_frameTicker);
+        base.OnDetachedFromWindow();
+    }
 
     /// <summary>Android's back gesture: pause first, leave the app from the title screen.</summary>
     public bool HandleBack()
@@ -130,8 +204,8 @@ public sealed class GameView : View
             Log.Info(LogTag, $"first frame painted at {Width}x{Height}");
         }
 
-        // the loop is tied to the display: draw, then ask for the next frame
-        PostInvalidateOnAnimation();
+        // no re-post here: the choreographer tick in OnVsync asks for the next frame, and it is the
+        // one place that decides whether the next vsync is worth painting
     }
 
     // ------------------------------------------------------------------ touch
