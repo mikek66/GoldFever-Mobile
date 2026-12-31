@@ -68,7 +68,7 @@ Everything Android-specific is new code:
 | Left thumbstick | walk · climb ladders (release to hang on) · push down on solid ground to crawl · swim |
 | **DIG** (hold) | swing the pick; the stick aims it — up = ceiling, down = floor, sideways = wall, neutral = the cell in front |
 | **JUMP** | jump · hold to swim upward · tap to hop off a ladder |
-| **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post*, *Ride the elevator down* — and a tap on it does that |
+| **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post* — and a tap on it does that |
 | **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, bread roll), release to use — a roll is eaten (+40 energy), everything else is placed |
 | **II** | pause: save, load, help, sound on/off, volume, quit to title |
 | Trading post | drag the list up or down to scroll · tap BUY / SELL to trade |
@@ -116,6 +116,8 @@ adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
   files; bump `AppStorage.AssetVersion` after changing a sheet to force a re-unpack.
 * Saves and sound settings live in the app's private storage (`files/GoldFever/saves`,
   `files/settings/sound.json`), so uninstalling removes them.
+* A new shift opens with two bread rolls and five ladders in the pack: the first shaft is dug
+  straight down, and climbing back out of it should not cost a trip to the trading post.
 * The slots card only offers SAVE while the shift has moved on since its slot was written (something
   dug, bought or sold, or simply time spent back in the world). Tapping it writes the slot, the
   button gives way to a green **SAVED** chip and the card's day, clock, cash, depth and pack are read

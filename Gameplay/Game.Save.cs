@@ -6,8 +6,8 @@ public sealed partial class Game
 
     /// <summary>
     /// Finishes a load: the world, the miner and the progression have been restored, so only the
-    /// things that belong to the moment (effects, the open build wheel, camera, fade, toasts) are
-    /// cleared and the game is put back on the playing screen at the saved spot.
+    /// things that belong to the moment (effects, the open build wheel, camera, toasts) are cleared
+    /// and the game is put back on the playing screen at the saved spot.
     /// </summary>
     public void FinishLoad()
     {
@@ -27,9 +27,6 @@ public sealed partial class Game
         _wheelSlotCount = 1;
 
         Interact = InteractKind.None;
-        Fade = 0;
-        FadeTarget = 0;
-        _pendingTeleport = false;
         Shake = 0;
         HurtFlash = 0;
         Toast = "";

@@ -153,7 +153,7 @@ public sealed partial class GoldFeverGame
     /// </summary>
     private static string SellAllLabel(string label, int total) => total > 0 ? $"{label} ${total:N0}" : label;
 
-    /// <summary>The gear: five upgrade lines plus the two installations, each a row with its price.</summary>
+    /// <summary>The gear: five upgrade lines plus the water pump installation, each a row with its price.</summary>
     private double DrawGearSection(DrawingContext dc, Rect list, double y, double u)
     {
         SectionTitle(dc, "gear & upgrades", list.X + 2 * u, y, list.Width - 4 * u);
@@ -171,11 +171,6 @@ public sealed partial class GoldFeverGame
             Gear.ShelterDesc[Game.ShelterTier], Game.ShelterUpgradeCost, Game.CanBuyShelter,
             Game.ShelterTier >= Gear.MaxShelterTier, u);
 
-        y = GearRow(dc, list, y, "elevator", "Mine elevator",
-            Game.HasElevator ? "installed" : Game.ElevatorUnlocked ? "for sale" : "locked",
-            Game.ElevatorUnlocked ? "Rides from the surface down to your deepest dig."
-                : "Discover copper ore in the mine to unlock it.",
-            Game.HasElevator ? -1 : Gear.ElevatorCost, Game.CanBuyElevator, Game.HasElevator, u);
         y = GearRow(dc, list, y, "pump", "Water pump",
             Game.HasPump ? "installed" : Game.PumpUnlocked ? "for sale" : "locked",
             Game.PumpUnlocked ? "Flooded shafts cost far less energy once it is installed."
@@ -237,7 +232,7 @@ public sealed partial class GoldFeverGame
 
             bool unlocked = Game.SupplyUnlocked(kind);
             Text(dc, info.Name, row.X + 50 * u, row.Y + 6 * u, 12.5 * u, unlocked ? TextBrush : Muted);
-            Text(dc, unlocked ? info.Description : "Locked — discover the ore that unlocks it.",
+            Text(dc, unlocked ? info.Description : Game.SupplyLockedHint(kind),
                 row.X + 50 * u, row.Y + 24 * u, 10.5 * u, Muted);
 
             double bw = 104 * u, bh = 34 * u;
@@ -260,7 +255,6 @@ public sealed partial class GoldFeverGame
             case "light": Game.BuyLight(); break;
             case "health": Game.BuyHealth(); break;
             case "shelter": Game.BuyShelter(); break;
-            case "elevator": Game.BuyElevator(); break;
             case "pump": Game.BuyPump(); break;
         }
     }

@@ -115,8 +115,6 @@ public sealed partial class WorldView
 
         if (game.HurtFlash > 0.01)
             dc.DrawRectangle(C.Brush(196, 40, 40, (byte)(110 * game.HurtFlash)), null, new Rect(0, 0, W, H));
-        if (game.Fade > 0.001)
-            dc.DrawRectangle(C.Brush(6, 7, 9, (byte)(255 * C.Clamp(game.Fade, 0, 1))), null, new Rect(0, 0, W, H));
 
         if (game.Screen == ScreenState.Playing) DrawVirtualJoystick(dc);
     }

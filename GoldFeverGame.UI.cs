@@ -47,7 +47,7 @@ public sealed partial class GoldFeverGame
         switch (Game.Screen)
         {
             case ScreenState.MainMenu: DrawTitleScreen(dc); break;
-            case ScreenState.Paused: DrawPauseScreen(dc); break;
+            case ScreenState.Paused: DrawPausedOrDev(dc); break;
             case ScreenState.Store: DrawStoreScreen(dc); break;
             case ScreenState.Shelter: DrawShelterScreen(dc); break;
             case ScreenState.Dead: DrawDeadScreen(dc); break;
@@ -65,9 +65,13 @@ public sealed partial class GoldFeverGame
         return false;
     }
 
-    /// <summary>A themed button. Returns false when it is disabled (nothing is registered then).</summary>
+    /// <summary>
+    /// A themed button. Returns false when it is disabled (nothing is registered then). The corner
+    /// radius is in pixels like the rest of the drawing, so a caller that wants soft, phone-sized
+    /// corners passes one measured in dp (see the thumb cluster in <c>GoldFeverGame.Play.cs</c>).
+    /// </summary>
     private bool Button(DrawingContext dc, string id, Rect rect, string label, bool enabled = true,
-        double size = 15, bool primary = false, bool danger = false)
+        double size = 15, bool primary = false, bool danger = false, double radius = 12)
     {
         bool down = IsPressed(id);
         double inset = down ? 1.5 : 0;
@@ -78,7 +82,7 @@ public sealed partial class GoldFeverGame
             : primary ? Paint(245, 179, 1, down ? 255 : 236)
             : Paint(40, 46, 55, down ? 255 : 224);
         Brush border = !enabled ? Paint(255, 255, 255, 0x18) : Paint(255, 255, 255, 0x30);
-        dc.DrawRoundedRectangle(fill, new Pen(border, 1.2), r, 12, 12);
+        dc.DrawRoundedRectangle(fill, new Pen(border, 1.2), r, radius, radius);
 
         Brush textColor = !enabled ? Paint(150, 154, 160, 140) : primary ? Paint(24, 20, 10) : TextBrush;
         FormattedText text = Plain(label, size, textColor);
@@ -245,6 +249,8 @@ public sealed partial class GoldFeverGame
 
     private void RunAction(string action)
     {
+        if (RunDevAction(action)) return;   // development builds only; a no-op in a release build
+
         switch (action)
         {
             case "@pause": Game.TogglePause(); break;

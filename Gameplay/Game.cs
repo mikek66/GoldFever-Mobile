@@ -5,7 +5,7 @@ using GoldFever.World;
 namespace GoldFever.Gameplay;
 
 public enum ScreenState { MainMenu, Playing, Paused, Store, Shelter, Dead, Help, Slots }
-public enum InteractKind { None, Store, Shelter, ElevatorDown, ElevatorUp }
+public enum InteractKind { None, Store, Shelter }
 
 /// <summary>Owns the simulation: miner, world, economy, day cycle and effects.</summary>
 public sealed partial class Game
@@ -20,7 +20,7 @@ public sealed partial class Game
     public int Cash;
     public double Energy, Health, Fuel, Breath;
     public int PickTier, PackTier, LightTier, HealthTier, ShelterTier;
-    public bool HasElevator, HasPump;
+    public bool HasPump;
     public readonly HashSet<ItemKind> Discovered = new();
     public Inventory Pack = new() { Capacity = Gear.PackSlots[0] };
     public int TotalEarned;
@@ -46,9 +46,6 @@ public sealed partial class Game
     public double CamX, CamY;
     public double ViewW = 1200, ViewH = 600;   // visible world pixels (set by the renderer)
     public double Shake;
-    public double Fade, FadeTarget;
-    private bool _pendingTeleport;
-    private double _teleportX, _teleportY;
     public string Toast = "";
     public double ToastTimer;
     private double _fullMsgCooldown;
@@ -85,15 +82,18 @@ public sealed partial class Game
     {
         World = new MineWorld(seed ?? Random.Shared.Next());
         PickTier = PackTier = LightTier = HealthTier = ShelterTier = 0;
-        HasElevator = HasPump = false;
+        HasPump = false;
         Discovered.Clear();
         Cash = 40;
         Day = 1;
         TotalEarned = 0;
         DeepestDepthFeet = 0;
         LostValue = 0;
+        // the shift opens with two bread rolls and five ladders: the first shaft is dug straight
+        // down, and climbing back out of it should not cost a trip to the trading post
         Pack = new Inventory { Capacity = Gear.PackSlots[0] };
         Pack.Add(ItemKind.Bread, 2);
+        Pack.Add(ItemKind.Ladder, 5);
         Pumps.Clear();
         Tnts.Clear();
         Elevators.Clear();
@@ -121,9 +121,6 @@ public sealed partial class Game
         Interact = InteractKind.None;
         Miner.PlaceAt((C.ShelterCol + 0.5) * C.TS, C.SurfaceRow * C.TS);
         Miner.Facing = 1;
-        Fade = 0;
-        FadeTarget = 0;
-        _pendingTeleport = false;
         Shake = 0;
         UpdateExploration();
         SnapCamera();

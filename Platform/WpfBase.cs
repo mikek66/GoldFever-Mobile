@@ -171,6 +171,13 @@ namespace System.Windows.Media
     /// <summary>Reusable paints, keyed by colour (and stroke width for pens).</summary>
     internal static class PaintCache
     {
+        /// <summary>
+        /// Paints kept. A paint is a Java object with a global reference into the managed heap, so the
+        /// debris of a long shift - every chip its own shade of brown - must not be allowed to leave
+        /// tens of thousands of them behind: the table is dropped once it is this big.
+        /// </summary>
+        private const int Limit = 512;
+
         private static readonly Dictionary<long, Paint> Fills = new();
         private static readonly Dictionary<long, Paint> Strokes = new();
 
@@ -178,6 +185,7 @@ namespace System.Windows.Media
         {
             long key = argb;
             if (Fills.TryGetValue(key, out Paint? cached)) return cached;
+            if (Fills.Count >= Limit) Fills.Clear();
             Paint paint = new(PaintFlags.AntiAlias);
             paint.SetStyle(Paint.Style.Fill);
             PaintColor.Set(paint, argb);
@@ -190,6 +198,7 @@ namespace System.Windows.Media
             int quantised = (int)Math.Round(Math.Clamp(width, 0.1, 400) * 20);
             long key = ((long)argb << 20) | (uint)quantised;
             if (Strokes.TryGetValue(key, out Paint? cached)) return cached;
+            if (Strokes.Count >= Limit) Strokes.Clear();
             Paint paint = new(PaintFlags.AntiAlias);
             paint.SetStyle(Paint.Style.Stroke);
             PaintColor.Set(paint, argb);

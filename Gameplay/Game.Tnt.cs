@@ -113,7 +113,6 @@ public sealed partial class Game
     {
         Day++;
         ResetForMorning();
-        if (HasElevator) World.BuildElevatorShaft(Math.Max(C.MineFloorRow, World.DeepestRowReached - 1));
         SetScreen(ScreenState.Playing);
         ShowToast($"You wake up bruised — day {Day}", 2.6);
         PlaySound(SfxCue.Sleep, 0.6);

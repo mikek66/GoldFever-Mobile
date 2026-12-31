@@ -1,4 +1,3 @@
-using RectF = Android.Graphics.RectF;
 using GoldFever.Audio;
 using GoldFever.Core;
 using GoldFever.Gameplay;
@@ -50,8 +49,31 @@ public sealed partial class GoldFeverGame
     /// finger wins, so a card covers the HUD behind it, and the same action may appear in several
     /// places (the pack row and the shelf both sell bread).
     /// </summary>
-    private readonly List<KeyValuePair<string, RectF>> _hits = new();
+    private readonly List<HitTarget> _hits = new();
     private readonly Dictionary<int, string> _touches = new();
+
+    /// <summary>
+    /// One touch target, in pixels. Four floats rather than an Android rectangle: the HUD registers a
+    /// dozen of these every frame, and a Java object per target per frame is native memory that only
+    /// goes back when the Java heap is collected — which, in a game this small, is never.
+    /// </summary>
+    private readonly struct HitTarget
+    {
+        public readonly string Id;
+        private readonly float _left, _top, _right, _bottom;
+
+        public HitTarget(string id, double left, double top, double right, double bottom)
+        {
+            Id = id;
+            _left = (float)left;
+            _top = (float)top;
+            _right = (float)right;
+            _bottom = (float)bottom;
+        }
+
+        public bool Contains(double x, double y)
+            => x >= _left && x <= _right && y >= _top && y <= _bottom;
+    }
 
     /// <summary>False while the HUD behind an open card is painted: there it is scenery, not a target.</summary>
     private bool _hitsEnabled = true;
@@ -131,6 +153,22 @@ public sealed partial class GoldFeverGame
         View.SetViewport(Width, Height);
     }
 
+    // ---- frame timing ----
+    /// <summary>
+    /// Length of one simulation slice. The simulation is tuned for 60 Hz and the pickaxe, the
+    /// collisions and the water all assume a step of about this size.
+    /// </summary>
+    private const double SimSlice = 1.0 / 60.0;
+
+    /// <summary>
+    /// Most real time one frame may hand to the simulation. A frame that took longer than one slice
+    /// (a GC pause, a heavy draw, the phone waking up) is replayed in <see cref="SimSlice"/>-sized
+    /// slices so the mine keeps running at real speed instead of drifting into slow motion; a stall
+    /// beyond this is dropped rather than replayed, because catching up on seconds of lost time
+    /// would only make the next frame slower still.
+    /// </summary>
+    private const double MaxCatchUp = 0.1;
+
     /// <summary>Advances the simulation and the fog-of-war map.</summary>
     public void Update(double dt)
     {
@@ -143,7 +181,33 @@ public sealed partial class GoldFeverGame
         if (state.PausePressed && Game.Screen is ScreenState.Playing or ScreenState.Paused)
             Game.TogglePause();
 
-        Game.Update(dt, state);
+        // a development build can keep the miner fed, lit and healthy for a long test shift
+        DevKeepFed();
+
+        // A frame runs one slice of the simulation, and a frame that ran long runs several: the
+        // world then advances by the real time that passed, however long the frame took to paint.
+        // A one-shot control belongs to the frame, not to each slice, so it only fires on the first
+        // one — otherwise a long frame would eat two rolls from one tap, or light two sticks of TNT.
+        InputState held = state;
+        held.JumpPressed = false;
+        held.InteractPressed = false;
+        held.EatPressed = false;
+        held.TntPressed = false;
+        held.TimberPressed = false;
+        held.LadderPressed = false;
+        held.PausePressed = false;
+
+        double remaining = Math.Min(Math.Max(dt, 0.0), MaxCatchUp);
+        bool first = true;
+        do
+        {
+            double slice = Math.Min(SimSlice, remaining);
+            Game.Update(slice, first ? state : held);
+            first = false;
+            remaining -= slice;
+        }
+        while (remaining > 1e-9);
+
         _toastText = Game.ToastTimer > 0 ? Game.Toast : "";
 
         // the minimap only follows the miner, so a handful of charts a second are plenty
@@ -157,6 +221,8 @@ public sealed partial class GoldFeverGame
     /// <summary>The Android back button: it closes whatever card is open before it leaves the game.</summary>
     public void Back()
     {
+        if (CloseDev()) return;   // a development card closes before the card under it
+
         switch (Game.Screen)
         {
             case ScreenState.Playing: Game.TogglePause(); break;
@@ -171,6 +237,7 @@ public sealed partial class GoldFeverGame
     private void OnScreenChanged()
     {
         Android.Util.Log.Info("GoldFever", $"screen -> {Game.Screen} (day {Game.Day}, ${Game.Cash}, {Game.DepthFeet} ft)");
+        CloseDev();
         Input.Reset();
         View.JoystickUp();
         _touches.Clear();
@@ -320,8 +387,7 @@ public sealed partial class GoldFeverGame
             rect = new Rect(x0, y0, x1 - x0, y1 - y0);
         }
 
-        _hits.Add(new KeyValuePair<string, RectF>(id,
-            new RectF((float)rect.X, (float)rect.Y, (float)rect.Right, (float)rect.Bottom)));
+        _hits.Add(new HitTarget(id, rect.X, rect.Y, rect.Right, rect.Bottom));
     }
 
     /// <summary>The topmost action registered under this point, if any (later registrations win).</summary>
@@ -329,9 +395,9 @@ public sealed partial class GoldFeverGame
     {
         for (int i = _hits.Count - 1; i >= 0; i--)
         {
-            RectF r = _hits[i].Value;
-            if (!r.Contains((float)x, (float)y)) continue;
-            return _hits[i].Key;
+            HitTarget r = _hits[i];
+            if (!r.Contains(x, y)) continue;
+            return r.Id;
         }
         return null;
     }

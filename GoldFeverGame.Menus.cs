@@ -102,6 +102,12 @@ public sealed partial class GoldFeverGame
         y += 20 * u;
         Button(dc, "pause.title", new Rect(x, y, bw, Math.Min(bh * 0.82, bottom - y)), "QUIT TO TITLE", true, 14 * u,
             danger: true);
+
+#if DEBUG
+        // a development build carries the tester's card: cash, gear, a stocked pack and a miner who
+        // does not run dry, so a slow spell that only shows up late in a long shift can be chased
+        Button(dc, "dev.open", new Rect(card.X + 12 * u, card.Y + 12 * u, 66 * u, 26 * u), "DEV", true, 11 * u);
+#endif
     }
 
     // ------------------------------------------------------------------ death

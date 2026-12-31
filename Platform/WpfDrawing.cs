@@ -167,27 +167,25 @@ namespace System.Windows.Media
 
     /// <summary>
     /// A run of text with a size and a brush. WPF measures it with <see cref="Width"/> /
-    /// <see cref="Height"/> before drawing; Android's paint does the same job directly. Both are
-    /// measured once here, because the HUD asks for them several times while laying a label out.
+    /// <see cref="Height"/> before drawing; Android's paint does the same job directly. The paint
+    /// itself comes from <see cref="TextPaint"/>, because a phone HUD makes several of these every
+    /// frame and a fresh native paint each time is memory that never comes back.
     /// </summary>
     public sealed class FormattedText
     {
-        private readonly Paint _paint = new(PaintFlags.AntiAlias | PaintFlags.SubpixelText);
-        private readonly Paint.FontMetrics _metrics;
+        private readonly Paint _paint;
         private readonly double _width;
         private readonly double _height;
+        private readonly double _baseline;
 
         public FormattedText(string text, CultureInfo culture, FlowDirection flowDirection,
             Typeface typeface, double emSize, Brush foreground, double pixelsPerDip)
         {
             Text = text;
             Foreground = foreground;
-            _paint.SetTypeface(typeface.Native);
-            _paint.TextSize = (float)emSize;
-            PaintColor.Set(_paint, foreground is SolidColorBrush solid ? solid.Color.ToArgb() : Colors.White.ToArgb());
-            _metrics = _paint.GetFontMetrics()!;
+            int argb = foreground is SolidColorBrush solid ? solid.Color.ToArgb() : Colors.White.ToArgb();
+            (_paint, _height, _baseline) = TextPaint.For(typeface, emSize, argb);
             _width = _paint.MeasureText(text);
-            _height = Math.Max(1, _metrics.Descent - _metrics.Ascent);
         }
 
         public string Text { get; }
@@ -197,7 +195,42 @@ namespace System.Windows.Media
 
         internal Paint Paint => _paint;
         /// <summary>Distance from the top of the line down to the baseline.</summary>
-        internal double BaselineOffset => -_metrics.Ascent;
+        internal double BaselineOffset => _baseline;
+    }
+
+    /// <summary>
+    /// The paints text is drawn with, kept by face, size and colour. A run of text used to build a
+    /// fresh Android <c>Paint</c> - and a fresh font-metrics object - every single time one was made,
+    /// and the HUD makes several per frame because the clock, the purse and the depth all change. That
+    /// is native memory which only goes back when the Java heap is collected, and a game this small
+    /// never fills that heap: over a long shift the paints piled up into hundreds of megabytes, the
+    /// process swelled, and the frames crawled while the system paged the game in and out. A run of
+    /// text is now a string measured on a paint that is already there.
+    /// </summary>
+    internal static class TextPaint
+    {
+        /// <summary>Paints kept; a phone HUD and its cards use a few dozen distinct styles.</summary>
+        private const int Limit = 256;
+
+        private static readonly Dictionary<(Typeface Face, int Size, int Colour), (Paint Paint, double Height, double Baseline)> Pool = new();
+
+        public static (Paint Paint, double Height, double Baseline) For(Typeface face, double emSize, int argb)
+        {
+            // sizes are quantised the way the pens are: a size that is a hair different is a rounding
+            // step, not another style, and it must not mint another paint
+            (Typeface Face, int Size, int Colour) key = (face, (int)Math.Round(emSize * 4.0), argb);
+            if (Pool.TryGetValue(key, out var known)) return known;
+            if (Pool.Count >= Limit) Pool.Clear();
+
+            Paint paint = new(PaintFlags.AntiAlias | PaintFlags.SubpixelText);
+            paint.SetTypeface(face.Native);
+            paint.TextSize = (float)emSize;
+            PaintColor.Set(paint, argb);
+            Paint.FontMetrics metrics = paint.GetFontMetrics()!;
+            var made = (paint, Math.Max(1, metrics.Descent - metrics.Ascent), (double)-metrics.Ascent);
+            Pool[key] = made;
+            return made;
+        }
     }
 }
 
@@ -215,14 +248,26 @@ namespace System.Windows.Media
     {
         private readonly Canvas _canvas;
         private readonly List<float> _alphaStack = new();
-        private readonly Paint _imagePaint = new(PaintFlags.FilterBitmap);
         private readonly RectF _scratch = new();
         private float _alpha = 1f;
+
+        /// <summary>
+        /// The paint bitmaps are drawn with. One for the whole game: a context is made afresh every
+        /// frame, and a paint per frame is native memory the collector only takes back when the Java
+        /// heap fills - which, in a game this small, is never.
+        /// </summary>
+        private static readonly Paint ImagePaint = CreateImagePaint();
+
+        private static Paint CreateImagePaint()
+        {
+            Paint paint = new(PaintFlags.FilterBitmap);
+            paint.SetStyle(Paint.Style.Fill);
+            return paint;
+        }
 
         internal DrawingContext(Canvas canvas)
         {
             _canvas = canvas;
-            _imagePaint.SetStyle(Paint.Style.Fill);
             DrawPass.Generation++;          // one context is one frame: gradients may move once per frame
         }
 
@@ -309,8 +354,8 @@ namespace System.Windows.Media
             if (image == null || rect.Width <= 0 || rect.Height <= 0) return;
             Bitmap bitmap = image.Materialize();
             _scratch.Set((float)rect.X, (float)rect.Y, (float)rect.Right, (float)rect.Bottom);
-            _imagePaint.Alpha = AlphaByte();
-            _canvas.DrawBitmap(bitmap, null, _scratch, _imagePaint);
+            ImagePaint.Alpha = AlphaByte();
+            _canvas.DrawBitmap(bitmap, null, _scratch, ImagePaint);
         }
 
         public void DrawText(FormattedText text, Point origin)

@@ -26,9 +26,6 @@ public sealed class MineWorld
     /// <summary>Bumped whenever a tile or the explored mask changes, so views can skip redraws.</summary>
     public int Revision { get; private set; }
 
-    /// <summary>Row of the elevator platform (0 = elevator not built yet).</summary>
-    public int ElevatorBottomRow;
-
     public MineWorld(int seed)
     {
         _seed = seed;
@@ -166,18 +163,6 @@ public sealed class MineWorld
     {
         for (int i = 0; i < steps; i++)
             if (!WaterFlow.Step(this, (i & 1) == 0)) break;
-    }
-
-    /// <summary>Carves the elevator column (right half of the shaft) down to <paramref name="bottomRow"/>.</summary>
-    public void BuildElevatorShaft(int bottomRow)
-    {
-        bottomRow = Math.Clamp(bottomRow, C.MineFloorRow, H - 6);
-        int col = C.ShaftXR;
-        for (int y = C.SurfaceRow + 1; y <= bottomRow - 1; y++)
-            SetCell(col, y, TileType.Air);
-        if (!IsSolid(col, bottomRow))
-            SetCell(col, bottomRow, TileType.Timber, 0);
-        ElevatorBottomRow = bottomRow;
     }
 
     // ------------------------------------------------------------------ exploration

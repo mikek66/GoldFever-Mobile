@@ -18,7 +18,10 @@ public static class SaveGame
     public const int SlotCount = 3;
 
     private const int Magic = 0x47465356;   // "GFSV"
-    private const int Version = 1;
+    /// <summary>Save layout version: 2 dropped the store's mine elevator (its platform row and flag).</summary>
+    private const int Version = 2;
+    /// <summary>The oldest layout still read: a version 1 save is loaded with the dropped fields skipped.</summary>
+    private const int FirstVersion = 1;
 
     private static string DefaultDirectory()
     {
@@ -213,7 +216,6 @@ public static class SaveGame
             }
         }
         Mix(world.DeepestRowReached);
-        Mix(world.ElevatorBottomRow);
 
         Mix(game.Day);
         Mix(game.Cash);
@@ -225,7 +227,6 @@ public static class SaveGame
         Mix(game.LightTier);
         Mix(game.HealthTier);
         Mix(game.ShelterTier);
-        Mix(game.HasElevator ? 1 : 0);
         Mix(game.HasPump ? 1 : 0);
 
         Mix(game.Pack.Capacity);
@@ -306,7 +307,6 @@ public static class SaveGame
         }
 
         w.Write(world.DeepestRowReached);
-        w.Write(world.ElevatorBottomRow);
 
         w.Write(game.Day);
         w.Write(game.ClockMinutes);
@@ -320,7 +320,6 @@ public static class SaveGame
         w.Write(game.LightTier);
         w.Write(game.HealthTier);
         w.Write(game.ShelterTier);
-        w.Write(game.HasElevator);
         w.Write(game.HasPump);
         w.Write(game.TotalEarned);
         w.Write(game.DeepestDepthFeet);
@@ -430,9 +429,18 @@ public static class SaveGame
         }
     }
 
+    /// <summary>
+    /// True when a save of this layout version carried the store's mine elevator: the platform row
+    /// of its ride, written after the deepest dig, and the "owns it" flag, written after the shelter
+    /// tier. Both are gone, so a save from then is read with those two fields stepped over.
+    /// </summary>
+    private static bool HasMineElevatorFields(int version) => version < 2;
+
     private static bool Read(BinaryReader r, Game game)
     {
-        if (r.ReadInt32() != Magic || r.ReadInt32() != Version)
+        int magic = r.ReadInt32();
+        int version = r.ReadInt32();
+        if (magic != Magic || version < FirstVersion || version > Version)
         {
             LastError = "Not a Gold Fever save";
             return false;
@@ -476,7 +484,7 @@ public static class SaveGame
         }
 
         world.DeepestRowReached = Math.Clamp(r.ReadInt32(), 0, MineWorld.H - 1);
-        world.ElevatorBottomRow = Math.Clamp(r.ReadInt32(), 0, MineWorld.H - 1);
+        if (HasMineElevatorFields(version)) r.ReadInt32();   // the old ride's platform row
         world.RebuildIndexes();
 
         int day = Math.Max(1, r.ReadInt32());
@@ -491,7 +499,7 @@ public static class SaveGame
         int lightTier = Math.Clamp(r.ReadInt32(), 0, Gear.MaxTier);
         int healthTier = Math.Clamp(r.ReadInt32(), 0, Gear.MaxTier);
         int shelterTier = Math.Clamp(r.ReadInt32(), 0, Gear.MaxShelterTier);
-        bool hasElevator = r.ReadBoolean();
+        if (HasMineElevatorFields(version)) r.ReadBoolean();   // the old "owns the mine elevator" flag
         bool hasPump = r.ReadBoolean();
         int totalEarned = Math.Max(0, r.ReadInt32());
         int deepestDepthFeet = Math.Max(0, r.ReadInt32());
@@ -623,7 +631,6 @@ public static class SaveGame
         game.LightTier = lightTier;
         game.HealthTier = healthTier;
         game.ShelterTier = shelterTier;
-        game.HasElevator = hasElevator;
         game.HasPump = hasPump;
         game.TotalEarned = totalEarned;
         game.DeepestDepthFeet = deepestDepthFeet;
