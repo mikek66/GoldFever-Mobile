@@ -16,6 +16,7 @@ public sealed partial class Game
         _fullMsgCooldown = 0;
         _ladderDropTimer = 0;
         _wiggle.Clear();
+        ResetWeather();
 
         Particles.Clear();
         Floaters.Clear();

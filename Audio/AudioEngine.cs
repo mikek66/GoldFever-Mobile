@@ -106,6 +106,7 @@ public sealed class AudioEngine : IDisposable
         SfxCue.Pump => 400,
         SfxCue.BackpackFull => 1500,
         SfxCue.Oil => 400,
+        SfxCue.Thunder => 1200,
         _ => 60,
     };
 

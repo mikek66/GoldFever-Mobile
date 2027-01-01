@@ -37,14 +37,17 @@ public sealed partial class WorldView
 
         dc.PushTransform(new MatrixTransform(zoom, 0, 0, zoom, offX, offY));
         DrawSky(dc, viewLeft, viewTop, time);
+        DrawWeatherSky(dc, viewLeft, viewTop, time);
         DrawElevatorShafts(dc, viewLeft, viewTop);
         DrawTiles(dc, viewLeft, viewTop, time);
         DrawProps(dc, viewLeft, viewTop, time);
         DrawElevators(dc, viewLeft, viewTop, time);
         DrawEntities(dc, time);
+        DrawWeather(dc, viewLeft, viewTop, time);
         dc.Pop();
 
         DrawLighting(dc, offX, offY, zoom, time);
+        DrawWeatherOverlay(dc, W, H);
         DrawPostFx(dc, W, H);
     }
 

@@ -27,9 +27,8 @@ public sealed partial class WorldView
                 double f = (h - keys[i].t) / Math.Max(0.001, keys[i + 1].t - keys[i].t);
                 Color top = Mix(keys[i].top, keys[i + 1].top, f);
                 Color hor = Mix(keys[i].hor, keys[i + 1].hor, f);
-                double night = h < 4.6 ? 1 : h < 6.6 ? 1 - (h - 4.6) / 2.0
-                    : h < 18.2 ? 0 : h < 20.4 ? (h - 18.2) / 2.2 : 1;
-                return (top, hor, C.Clamp(night, 0, 1));
+                // the night curve lives in DayCycle, where the ground light and the HUD read it too
+                return (top, hor, C.Clamp(DayCycle.NightFactor(minutes), 0, 1));
             }
         }
         return (Color.FromRgb(28, 52, 78), Color.FromRgb(78, 118, 150), 0);

@@ -207,7 +207,12 @@ public sealed partial class GoldFeverGame
 
         double cx = card.X + w * 0.5;
         GoldText(dc, _slotSaveMode ? "SAVE GAME" : "LOAD GAME", cx, card.Y + 44 * u, 0.46 * u);
-        Text(dc, "The gold-edged card is the shift you played last.", card.X + 24 * u, card.Y + 56 * u, 12 * u, Muted);
+        // the running shift's own slot is kept up to date by sleeping, so in save mode the panel says
+        // so where the player is deciding whether to press SAVE at all
+        Text(dc, _slotSaveMode && ActiveSlot >= 1
+                ? $"Sleeping at the shelter keeps slot {ActiveSlot} up to date."
+                : "The gold-edged card is the shift you played last.",
+            card.X + 24 * u, card.Y + 56 * u, 12 * u, Muted);
 
         int favoured = FavouredSlot;
         double y = card.Y + 78 * u;

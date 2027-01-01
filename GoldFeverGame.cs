@@ -294,11 +294,24 @@ public sealed partial class GoldFeverGame
         Game.SetScreen(ScreenState.Slots);
     }
 
-    /// <summary>Writes the running shift into its own slot (after sleeping, or after a death).</summary>
-    private void AutoSaveActiveSlot()
+    /// <summary>
+    /// Writes the running shift into the slot it was last saved to — or loaded from — so the night's
+    /// sleep at the shelter, and the morning after a bad day, always leave the slot holding the day
+    /// the miner wakes up to. A shift that has never been written to a slot has none to keep up to
+    /// date and is left alone, so a brand-new shift costs no write. True when the slot was written;
+    /// a failed write is reported unless <paramref name="quiet"/> says otherwise (quitting to the
+    /// title leaves the shift behind, so there is nothing useful to tell the player).
+    /// </summary>
+    private bool AutoSaveActiveSlot(bool quiet = false)
     {
-        if (ActiveSlot < 1) return;
-        if (SaveGame.Save(Game, ActiveSlot)) SyncSlotMarkers();
+        if (ActiveSlot < 1) return false;
+        if (SaveGame.Save(Game, ActiveSlot))
+        {
+            SyncSlotMarkers();
+            return true;
+        }
+        if (!quiet) Game.ShowToast("Autosave failed: " + SaveGame.LastError, 2.6);
+        return false;
     }
 
     /// <summary>The slot the panel points at: the running shift's, else the last played, else a free one.</summary>

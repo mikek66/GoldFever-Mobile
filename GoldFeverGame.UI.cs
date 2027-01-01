@@ -267,7 +267,7 @@ public sealed partial class GoldFeverGame
             case "pause.help": HelpReturn = ScreenState.Paused; Game.SetScreen(ScreenState.Help); break;
             case "pause.sound": SoundToggle(); break;
             case "pause.title":
-                AutoSaveActiveSlot();
+                AutoSaveActiveSlot(quiet: true);   // the shift is being left behind: no toast either way
                 ClearActiveSlot();
                 Game.NewGame();
                 Game.SetScreen(ScreenState.MainMenu);
@@ -278,14 +278,21 @@ public sealed partial class GoldFeverGame
 
             case "dead.continue":
                 Game.ContinueAfterDeath();
-                AutoSaveActiveSlot();
+                // the day ended badly, but a shift that lives in a slot is written again as the
+                // miner wakes, so the slot holds the morning he wakes up to
+                if (AutoSaveActiveSlot())
+                    Game.ShowToast($"You wake up bruised — day {Game.Day} · saved to slot {ActiveSlot}", 2.6);
                 break;
 
             case "help.close": Game.SetScreen(HelpReturn); break;
 
             case "shelter.sleep":
                 Game.SleepAndEndDay();
-                AutoSaveActiveSlot();
+                // the night's sleep auto-saves: once the shift has been written to a slot, sleeping
+                // writes it again, so the slot always holds the morning the miner wakes to. A shift
+                // that has never been saved has no slot to keep up to date and sleeps silently.
+                if (AutoSaveActiveSlot())
+                    Game.ShowToast($"Day {Game.Day} — rested and ready · saved to slot {ActiveSlot}", 2.6);
                 break;
             case "shelter.close": Game.ClosePanel(); break;
 

@@ -111,4 +111,7 @@ public enum SfxCue
 
     /// <summary>A bottle of lamp oil was poured into the lantern.</summary>
     Oil,
+
+    /// <summary>A lightning bolt over the claim: a crack overhead, then the long roll of it going away.</summary>
+    Thunder,
 }

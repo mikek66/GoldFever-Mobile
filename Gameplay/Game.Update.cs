@@ -19,11 +19,13 @@ public sealed partial class Game
 
         if (Screen != ScreenState.Playing)
         {
+            SyncSky();
             UpdateEffects(dt);
             return;
         }
 
         ClockMinutes += dt * 1.5;
+        SyncSky();
 
         UpdateBuildWheel(input);
         InputState control = input;
@@ -46,6 +48,7 @@ public sealed partial class Game
         UpdateMiner(dt, control);
         UpdateExploration();
         UpdateDigging(dt, control);
+        UpdateWeather(dt);
         UpdateWater(dt);
         UpdateBoulders(dt);
         UpdateLadders(dt);

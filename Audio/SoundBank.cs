@@ -64,6 +64,7 @@ public static class SoundBank
             SfxCue.WoodBreak => WoodBreak(),
             SfxCue.GemBreak => GemBreak(),
             SfxCue.Oil => Oil(),
+            SfxCue.Thunder => Thunder(),
             _ => UiClick(),
         };
         Finish(data);
@@ -750,6 +751,30 @@ public static class SoundBank
                     + Math.Sin(4 * Math.PI * notes[n] * dt) * 0.08) * env;
             }
             b[i] = (float)s;
+        }
+        return b;
+    }
+
+    /// <summary>
+    /// A lightning bolt: one sharp crack overhead, then the low roll of it rolling away across the
+    /// valley. The crack dies in a few hundredths of a second; the roll is filtered noise under a
+    /// slow swell, so it reads as distance rather than as a bang beside the miner's ear.
+    /// </summary>
+    private static float[] Thunder()
+    {
+        float[] b = Buffer(2.2);
+        Random rng = Noise(SfxCue.Thunder);
+        double lp = 0, lp2 = 0, hp = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double attack = Math.Min(1, t / 0.012);
+            double crack = HighPass(WhiteNoise(rng), ref hp, 1200) * Math.Exp(-t * 26) * 0.9;
+            double body = LowPass(LowPass(WhiteNoise(rng), ref lp, 230 - 160 * u), ref lp2, 115);
+            double swell = 0.72 + 0.28 * Math.Sin(2 * Math.PI * (4.5 - 3.0 * u) * t);
+            double roll = body * Math.Exp(-t * 1.6) * swell * 3.6;
+            b[i] = (float)((crack + roll) * attack);
         }
         return b;
     }

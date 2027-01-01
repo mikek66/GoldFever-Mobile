@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using GoldFever.Core;
 using GoldFever.Gameplay;
+using GoldFever.World;
 
 namespace GoldFever.Rendering;
 
@@ -30,7 +31,16 @@ public sealed partial class WorldView
         double W = ActualWidth, H = ActualHeight;
         double depthTiles = Math.Max(0, game.FeetRow - C.SurfaceRow);
         double deep = C.Smooth01((depthTiles - 0.2) / 3.0);
-        double dark = deep * MaxDark;
+
+        // Night falls on the open claim as well, and thick cloud darkens the day with it: the sky is
+        // already painted for the hour, so what this adds is a veil over the ground itself. It eases
+        // off with depth — the rock keeps its own dark — and the lantern's pool is cut out of it the
+        // same way it is cut out of the mine, so a lamp carried about at night lights the ground
+        // round the miner. Quantised to the night's own curve, the veil only changes as the dusk
+        // deepens, and the stops of the gradient are rebuilt at most a handful of times a shift.
+        double outside = game.SkyDarkness * Weather.NightSurfaceDim * (1 - deep);
+        double dark = Math.Max(deep * MaxDark, outside);
+        double edge = Math.Max(deep, outside);
         if (dark <= 0.01) return;
 
         double sx = game.Miner.X * zoom + offX;
@@ -43,15 +53,18 @@ public sealed partial class WorldView
         // darkness keeps deepening over a couple of tiles until the rock beyond is black and gone
         double outer = radius + FadeTiles * C.TS * zoom;
 
-        // The stops depend on the depth and on where the pool's rim sits inside the fade-out; both are
-        // quantised (the flicker is a flicker, not a colour change) so the gradient is rebuilt only as
-        // the miner goes deeper, while its circle is written into the pooled brush every frame.
+        // The stops depend on the depth, on the night outside and on where the pool's rim sits
+        // inside the fade-out; all three are quantised (the flicker is a flicker, not a colour
+        // change) so the gradient is rebuilt only as the miner goes deeper or the dusk deepens,
+        // while its circle is written into the pooled brush every frame.
         int ratio = (int)Math.Round(radius / outer * 64.0);
-        long key = ((long)Math.Round(deep * 64.0) << 32) | (uint)ratio;
+        int qDark = (int)Math.Round(dark * 255.0);
+        int qEdge = (int)Math.Round(edge * 255.0);
+        long key = ((long)qDark << 40) | ((long)qEdge << 32) | (uint)ratio;
         if (_lanternDarkness == null || key != _lanternDarknessKey)
         {
             _lanternDarknessKey = key;
-            _lanternDarkness = BuildLanternDarkness(dark, deep, ratio / 64.0);
+            _lanternDarkness = BuildLanternDarkness(dark, edge, ratio / 64.0);
         }
         _lanternDarkness.MoveTo(new Point(sx, sy), outer, outer);
         dc.DrawRectangle(_lanternDarkness, null, new Rect(0, 0, W, H));
@@ -67,14 +80,19 @@ public sealed partial class WorldView
         dc.DrawRectangle(_lanternWarm, null, new Rect(0, 0, W, H));
     }
 
-    /// <summary>The darkness outside the lantern: clear at the miner, black beyond the fade-out.</summary>
-    private static RadialGradientBrush BuildLanternDarkness(double dark, double deep, double poolRatio)
+    /// <summary>
+    /// The darkness outside the lantern: clear at the miner, black beyond the fade-out. <paramref name="dark"/>
+    /// is how heavy the veil is at the pool's rim, and <paramref name="edge"/> how far it deepens to
+    /// at the very edge of the circle — 1 well underground, less at night on the surface, where the
+    /// dark eases off instead of closing to black.
+    /// </summary>
+    private static RadialGradientBrush BuildLanternDarkness(double dark, double edge, double poolRatio)
     {
         RadialGradientBrush b = new() { MappingMode = BrushMappingMode.Absolute };
         b.GradientStops.Add(new GradientStop(Color.FromArgb(0, 8, 10, 15), 0.0));
         b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(58 * dark), 8, 10, 15), 0.6 * poolRatio));
         b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(236 * dark), 8, 10, 15), poolRatio));
-        b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(255 * deep), 8, 10, 15), 1.0));
+        b.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(255 * edge), 8, 10, 15), 1.0));
         b.Freeze();
         return b;
     }

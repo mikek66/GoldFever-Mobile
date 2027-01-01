@@ -117,6 +117,7 @@ public sealed partial class Game
         Breath = MaxBreath;
         _waterTimer = 0;
         _drownTick = 0;
+        ResetWeather();
         Drops.Clear();
         Tnts.Clear();
         Explosions.Clear();

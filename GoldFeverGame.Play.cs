@@ -67,7 +67,7 @@ public sealed partial class GoldFeverGame
 
         // ---- day, clock and depth (top-centre) ----
         double cx = Width * 0.5;
-        string dayText = $"Day {Game.Day}  ·  {Game.ClockText}";
+        string dayText = $"Day {Game.Day}  ·  {Game.ClockText}  ·  {Game.SkyLabel}";
         string depthText = Game.OnSurface
             ? "On the surface"
             : $"{Game.DepthFeet} ft deep  ·  best {Game.DeepestDepthFeet} ft";
