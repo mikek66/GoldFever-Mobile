@@ -32,8 +32,20 @@ public sealed partial class Game
             int y = key / MineWorld.W;
             if (World.TypeAt(x, y) != TileType.Ladder) continue;                 // already dropped with the rung below
             if (World.BlocksFall(x, y + 1) || World.IsLadder(x, y + 1)) continue;
+            // A rung may be standing in water (water runs through a ladder) and the cell it drops into
+            // may be flooded too, so both masses are gathered up before the two cells are rewritten —
+            // SetCell wipes the water a cell holds — and poured back into the pair afterwards. What
+            // will not fit under the rung is left standing in the cell it came from, so a settling
+            // ladder never costs the shaft a drop of its flood.
+            float water = World.Cells[x, y].Water + World.Cells[x, y + 1].Water;
             World.SetCell(x, y, TileType.Air, 0);
             World.SetCell(x, y + 1, TileType.Ladder, 0);
+            if (water > 0f)
+            {
+                float below = Math.Min(1f, water);
+                World.SetWater(x, y, water - below);
+                World.SetWater(x, y + 1, below);
+            }
             moved = true;
             if (World.BlocksFall(x, y + 2))
             {

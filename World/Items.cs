@@ -112,7 +112,7 @@ public static partial class Items
         {
             Kind = ItemKind.ElevatorShaft, Name = "Elevator Shaft", Value = C.ElevatorShaftPrice, Slots = 1, IsSupply = true,
             MinDepth = 0, Sprites = new[] { "cage" }, Icon = "cage",
-            Description = $"Place it beside you to sink a {C.ElevatorShaftTiles}-tile shaft: step onto the car and ride up and down.",
+            Description = $"Place it beside you to sink a {C.ElevatorShaftFeet} ft shaft: step onto the car and ride up and down.",
             Tint = (150, 166, 190),
         },
         new()

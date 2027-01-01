@@ -9,8 +9,9 @@ balance numbers, and — for most of the code — the same source files.
 
 * **The full simulation.** Walking, crawling, jumping, swimming and climbing; the pickaxe with its
   per-depth hardness; ore, gems and the twelve epic treasures; the backpack with its stacking rules;
-  boulders that wiggle and fall; TNT with its fuse and blast radius; water that pours, levels out and
-  drowns the careless; the lantern, the oil and the breath meter; ladders that settle, planks that
+  boulders that wiggle and fall; TNT with its fuse and blast radius; water that pours, levels out,
+  runs straight down a ladder and drowns the careless; the lantern, the oil and the breath meter;
+  ladders that settle, planks that
   carry you, pumps that drain, elevator shafts with a rideable cage; the trading post, the shelter,
   the day cycle, the three save slots and the fog-of-war map.
 * **The same renderer.** Sky, ridges, prairie, camp props, homesteads, storefront, shelter tiers,
@@ -76,13 +77,8 @@ Everything Android-specific is new code:
 | Left thumbstick | walk · climb ladders (release to hang on) · push down on solid ground to crawl · swim |
 | **DIG** (hold) | swing the pick; the stick aims it — up = ceiling, down = floor, sideways = wall, neutral = the cell in front |
 | **JUMP** | jump · hold to swim upward · tap to hop off a ladder |
-<<<<<<< HEAD
-| **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post*, *Ride the elevator down* — and a tap on it does that |
-| **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, lamp oil, bread roll), release to use — a roll is eaten (+40 energy), a bottle of oil tops the lantern up, everything else is placed |
-=======
 | **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post* — and a tap on it does that |
-| **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, bread roll), release to use — a roll is eaten (+40 energy), everything else is placed |
->>>>>>> a6a057cea3e710ebb536f216e316c2d5c6c1b82d
+| **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, lamp oil, bread roll), release to use — a roll is eaten (+40 energy), a bottle of oil tops the lantern up, everything else is placed |
 | **II** | pause: save, load, help, sound on/off, volume, quit to title |
 | Trading post | drag the list up or down to scroll · tap BUY / SELL to trade |
 | Back gesture | pause first, then leave the game |
@@ -148,6 +144,13 @@ adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
   back from the fresh save; go and play again and the button returns.
 * The desktop build's developer aids (test cash, level inspector, asset viewer, self tests) are not
   part of the phone build; the `--shot` capture flags are replaced by `tools/Capture.ps1`.
+* A swing that comes down on open air costs nothing: the pick's energy is only spent when the bit
+  lands on rock (a hopeless clang off a hard boulder costs a fraction of a bite). The coarse-aim
+  retarget is kept for a miner who is not steering the pick at all — once the stick pushes a
+  direction the swing goes where it was aimed, so a miss is a free whiff instead of a swing paid for
+  on the cell beside it.
+* The trading post stocks elevator shafts once the miner has worked 500 ft down (100 tiles); a
+  placed shaft sinks 250 ft of open shaft from where it is dropped.
 * `Audio/SfxCue.cs`, `Audio/SoundBank.cs` and `Gameplay/Game.Digging.cs` carry the material cues
   (`PickDirt`, `PickWood`, `PickOre`, `PickGem`, `PickWhiff`, `DirtBreak`, `WoodBreak`, `GemBreak`);
   both builds share them verbatim. The desktop's mixer keeps its own per-cue gaps, which mirror the

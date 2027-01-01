@@ -187,7 +187,7 @@ public sealed partial class Game
         Elevators.Add(new PlacedElevator { Col = tx, TopRow = ty, BottomRow = bottomRow, CarY = ty * C.TS });
         SpawnDust((tx + 0.5) * C.TS, (ty + 1) * C.TS, 8);
         PlaySound(SfxCue.PlaceMetal, 0.85, Scatter(0.8));
-        ShowToast($"Elevator shaft sunk {bottomRow - ty} tiles down", 1.8);
+        ShowToast($"Elevator shaft sunk {(bottomRow - ty) * C.DepthFeetPerTile} ft down", 1.8);
     }
 
     /// <summary>
@@ -242,7 +242,11 @@ public sealed partial class Game
             return;
         }
         Pack.Remove(ItemKind.Ladder);
+        // the rung goes up in the cell the miner is standing in, and that cell may be holding water:
+        // water runs through a ladder, so the mass is poured back in after the cell is rewritten
+        float wet = World.Cells[tx, ty].Water;
         World.SetCell(tx, ty, TileType.Ladder, 0);
+        if (wet > 0f) World.SetWater(tx, ty, wet);
         SpawnDust((tx + 0.5) * C.TS, (ty + 1) * C.TS, 4);
         PlaySound(SfxCue.PlaceWood, 0.65, Scatter(1.5));
         ShowToast("Ladder placed", 1.2);
@@ -287,8 +291,12 @@ public sealed partial class Game
                 if (cell.Water <= 0f) continue;
                 double dx = x - cellX, dy = y - cellY;
                 if (dx * dx + dy * dy > radius * radius) continue;
+                // a ladder standing in a flood is pumped dry with the rest of the shaft: water runs
+                // through the rungs, so a rung that is left wet is water the pump did not shift
+                bool flooded = cell.Type == TileType.Water
+                    || (cell.Type == TileType.Ladder && cell.Water >= WaterFlow.WetMass);
                 World.SetWater(x, y, 0);
-                if (cell.Type != TileType.Water) continue; // a shallow sheet is simply dried up
+                if (!flooded) continue; // a shallow sheet is simply dried up
                 drained++;
                 if (drained <= 24)
                 {

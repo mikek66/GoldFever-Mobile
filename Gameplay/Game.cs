@@ -99,11 +99,7 @@ public sealed partial class Game
         // down, and climbing back out of it should not cost a trip to the trading post
         Pack = new Inventory { Capacity = Gear.PackSlots[0] };
         Pack.Add(ItemKind.Bread, 2);
-<<<<<<< HEAD
         Pack.Add(ItemKind.Ladder, StartingLadders);
-=======
-        Pack.Add(ItemKind.Ladder, 5);
->>>>>>> a6a057cea3e710ebb536f216e316c2d5c6c1b82d
         Pumps.Clear();
         Tnts.Clear();
         Elevators.Clear();

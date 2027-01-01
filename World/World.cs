@@ -55,7 +55,18 @@ public sealed class MineWorld
         return Tiles.IsSolid(t) || t == TileType.Bridge;
     }
 
-    public bool IsWater(int x, int y) => TypeAt(x, y) == TileType.Water;
+    /// <summary>
+    /// True when the miner's head or body is in water: a flooded cell, or a ladder rung standing in
+    /// one — water runs straight through a ladder (see <see cref="WaterFlow"/>), so a flooded shaft
+    /// is swum up and drowned in whatever the miner is holding onto.
+    /// </summary>
+    public bool IsWater(int x, int y)
+    {
+        if (!InBounds(x, y)) return false;
+        Cell cell = Cells[x, y];
+        return cell.Type == TileType.Water
+            || (cell.Type == TileType.Ladder && cell.Water >= WaterFlow.WetMass);
+    }
 
     public bool IsLadder(int x, int y) => TypeAt(x, y) == TileType.Ladder;
 
@@ -125,18 +136,21 @@ public sealed class MineWorld
     /// <summary>
     /// Sets how much water an open cell holds (0..1 of a tile) and keeps
     /// <see cref="TileType.Water"/> in sync: a cell at or above <see cref="WaterFlow.WetMass"/>
-    /// counts as flooded, a drier one is open air with a shallow sheet on its floor. Solid cells,
-    /// ladders and bridge planks never hold water, so water can only ever sit in open cells.
+    /// counts as flooded, a drier one is open air with a shallow sheet on its floor. Solid cells and
+    /// bridge planks never hold water. A ladder does: the water runs through the rungs, so the cell
+    /// keeps its <see cref="TileType.Ladder"/> type and carries the flood in its water mass instead
+    /// of turning into open water and losing the ladder.
     /// </summary>
     public void SetWater(int x, int y, float mass)
     {
         if (!InBounds(x, y)) return;
         Cell cell = Cells[x, y];
-        if (cell.Type != TileType.Air && cell.Type != TileType.Water) return;
+        bool ladder = cell.Type == TileType.Ladder;
+        if (!ladder && cell.Type != TileType.Air && cell.Type != TileType.Water) return;
 
         mass = Math.Clamp(mass, 0f, 1f);
         if (mass <= WaterFlow.DryMass) mass = 0f;
-        TileType type = mass >= WaterFlow.WetMass ? TileType.Water : TileType.Air;
+        TileType type = ladder ? TileType.Ladder : mass >= WaterFlow.WetMass ? TileType.Water : TileType.Air;
         if (cell.Type == type && Math.Abs(cell.Water - mass) < 0.0005f) return;
 
         TileType was = cell.Type;

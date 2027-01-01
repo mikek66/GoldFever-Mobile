@@ -7,7 +7,9 @@ namespace GoldFever.World;
 /// water drops into the cell below while there is room, slips into the open lower diagonals, and
 /// then finds its level along the row it has landed on, so a pool pours into a gap dug underneath
 /// it and fills the gap from the bottom up while its own surface drops, and any water that ends
-/// up beside a dry cell spreads out until the two sit at the same height.
+/// up beside a dry cell spreads out until the two sit at the same height. A ladder is open to the
+/// water as well (see <see cref="Open"/>), so a shaft carries its flood down the rungs instead of
+/// damming it up on the top one.
 /// </summary>
 public static class WaterFlow
 {
@@ -58,8 +60,13 @@ public static class WaterFlow
         return moved;
     }
 
-    /// <summary>True when a cell can hold water: only open air (or a cell that is already wet).</summary>
-    private static bool Open(Cell cell) => cell.Type == TileType.Air || cell.Type == TileType.Water;
+    /// <summary>
+    /// True when a cell can hold water: air, a cell that is already wet, and a ladder — the rungs
+    /// stand in the shaft rather than closing it, so a flood runs down a ladder exactly as it runs
+    /// down open shaft, and a pool at the foot of one levels out through the column too.
+    /// </summary>
+    private static bool Open(Cell cell) => cell.Type == TileType.Air || cell.Type == TileType.Water
+        || cell.Type == TileType.Ladder;
 
     private static float Room(Cell[,] cells, int x, int y)
     {

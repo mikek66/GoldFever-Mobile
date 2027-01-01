@@ -39,7 +39,23 @@ internal static class WorldArt
                 double px = x * C.TS;
 
                 if (t == TileType.Water || t == TileType.Air) { DrawWaterPlate(dc, cell, px, py); continue; }
-                if (t == TileType.Ladder) { DrawLadder(dc, world, x, y, px, py); continue; }
+                if (t == TileType.Ladder)
+                {
+                    // water runs through a ladder, so a rung can be standing in a flood: the plate goes
+                    // down first — the same plate the pool beside it wears, so the sheet stays one
+                    // colour across the column — and the rungs are drawn over it, faded so they read
+                    // as something sunk under the water rather than floating on the surface
+                    if (cell.Water > 0.001f)
+                    {
+                        DrawWaterPlate(dc, cell, px, py);
+                        dc.PushOpacity(SubmergedLadderOpacity);
+                        DrawLadder(dc, world, x, y, px, py);
+                        dc.Pop();
+                        continue;
+                    }
+                    DrawLadder(dc, world, x, y, px, py);
+                    continue;
+                }
 
                 if (t == TileType.Bridge)
                 {
@@ -194,6 +210,13 @@ internal static class WorldArt
     /// caustics and bubbles read as a hint of texture, and the plate keeps the pool one colour.
     /// </summary>
     private const double DeepWaterOpacity = 0.35;
+
+    /// <summary>
+    /// Opacity a ladder's rungs keep when the cell they stand in is holding water. Water runs through
+    /// a ladder, so a flooded shaft is drawn as water with the rungs showing through it: faded enough
+    /// that the plate behind them still reads as the same sheet the pool beside it wears.
+    /// </summary>
+    private const double SubmergedLadderOpacity = 0.45;
 
     /// <summary>
     /// Rows at the foot of a wave sprite that are its own dark contact edge. They are left out so

@@ -34,7 +34,13 @@ public sealed partial class Game
         }
 
         ComputeDigTarget(input, out int tx, out int ty, out int dirX, out int dirY);
-        TryDigFallback(ref tx, ref ty, dirX, dirY, keyboardAim: input.AimX == 0 && input.AimY == 0);
+        // The coarse-aim fallback is for a miner who is not steering the pick at all. Once the stick
+        // or the keys push a direction the aim is deliberate, so a swing that finds open air there
+        // whistles past for nothing instead of being quietly retargeted onto the cell beside it:
+        // a redirected swing bites rock and spends the full energy of a real one, which is exactly
+        // the swing the miner did not ask for.
+        bool steering = input.AimX != 0 || input.AimY != 0 || input.MoveX != 0 || input.MoveY != 0;
+        TryDigFallback(ref tx, ref ty, dirX, dirY, keyboardAim: !steering);
         m.TargetX = tx;
         m.TargetY = ty;
         m.DigDirX = dirX;
@@ -87,7 +93,11 @@ public sealed partial class Game
         else { dirX = m.Facing; tx = col + dirX; ty = rowBot; }
     }
 
-    /// <summary>Keyboard fallback: if the primary cell is empty, try the upper / lower side cells.</summary>
+    /// <summary>
+    /// Coarse-aim fallback for a miner who is not steering the pick: when the cell in front of him
+    /// is empty and neither the pointer nor the stick nor the keys are pushing a direction, the
+    /// swing is tried on the upper / lower cells beside it instead of being wasted on open air.
+    /// </summary>
     private void TryDigFallback(ref int tx, ref int ty, int dirX, int dirY, bool keyboardAim)
     {
         if (!keyboardAim || IsHittable(tx, ty)) return;
@@ -122,7 +132,9 @@ public sealed partial class Game
 
         if (!Tiles.IsSolid(type))
         {
-            // nothing but air: the blade whistles past instead of biting
+            // nothing but air: the blade whistles past instead of biting. A swing that bites no rock
+            // costs no energy at all — only the bites below (and the hopeless clang off a hard
+            // boulder) are paid for, so flailing at a gap the miner has already opened is free
             SpawnHitParticles(tx, ty, type, 3);
             PlaySound(SfxCue.PickWhiff, 0.3 * (0.45 + 0.55 * GainAt(cx, cy)), Scatter(2.0));
             return;

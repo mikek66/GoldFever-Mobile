@@ -63,27 +63,29 @@ public static class C
 
     // ---- placed elevator shafts ----
     public const int ElevatorShaftTiles = 50;      // tiles a placed shaft sinks down from the placement row
+    /// <summary>The elevator shaft's depth in feet (5 ft per tile): 50 tiles reads as 250 ft.</summary>
+    public const int ElevatorShaftFeet = ElevatorShaftTiles * DepthFeetPerTile;
     public const int ElevatorShaftCols = 3;        // tiles wide: the shaft is wide enough for the lift car to ride in
     public const int ElevatorHeadroomTiles = 3;    // rows of open shaft mouth above the car floor at the top of its run
     public const int ElevatorFrameTiles = 4;       // rows cleared above the mouth for the head frame, beam and pulley
     public const double ElevatorSpeed = 220;       // px/s the lift car rides while the miner holds up/down
     public const double ElevatorCallSpeed = 280;   // px/s the empty car travels when called to the miner
     /// <summary>
-    /// What the trading post charges for one loose shaft. A shaft spares a 50 tile climb wherever it
-    /// is sunk, so it is priced as a real purchase instead of as pocket change beside a four dollar
-    /// ladder.
+    /// What the trading post charges for one loose shaft. A shaft spares a
+    /// <see cref="ElevatorShaftFeet"/> foot climb wherever it is sunk, so it is priced as a real
+    /// purchase instead of as pocket change beside a four dollar ladder.
     /// </summary>
     public const int ElevatorShaftPrice = 520;
     /// <summary>
     /// Depth (tiles below the surface) that the miner has to have worked before the trading post
-    /// stocks an elevator shaft at all. A placed shaft spares a 50 tile climb for the rest of the
-    /// shift, so it is earned deep down: 120 tiles is past the diamond seams and about a quarter of
-    /// the way to the bottom of the mine — far below the starter cavern, where the first copper
-    /// (which alone used to unlock it) lies in the rock. <see cref="ElevatorMinDepthFeet"/> is the
-    /// same gate in the number the HUD shows.
+    /// stocks an elevator shaft at all. A placed shaft spares a <see cref="ElevatorShaftFeet"/> foot
+    /// climb for the rest of the shift, so it is earned deep down: 100 tiles is just past the diamond
+    /// seams and about a fifth of the way to the bottom of the mine — far below the starter cavern,
+    /// where the first copper (which alone used to unlock it) lies in the rock.
+    /// <see cref="ElevatorMinDepthFeet"/> is the same gate in the number the HUD shows.
     /// </summary>
-    public const int ElevatorMinDepthTiles = 120;
-    /// <summary>The elevator's depth gate in feet (5 ft per tile): 120 tiles reads as 600 ft.</summary>
+    public const int ElevatorMinDepthTiles = 100;
+    /// <summary>The elevator's depth gate in feet (5 ft per tile): 100 tiles reads as 500 ft.</summary>
     public const int ElevatorMinDepthFeet = ElevatorMinDepthTiles * DepthFeetPerTile;
 
     // ---- tnt ----

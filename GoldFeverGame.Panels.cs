@@ -153,7 +153,6 @@ public sealed partial class GoldFeverGame
     /// </summary>
     private static string SellAllLabel(string label, int total) => total > 0 ? $"{label} ${total:N0}" : label;
 
-<<<<<<< HEAD
     /// <summary>
     /// The label of a buy button: how many pieces a tap puts in the pack and what it costs in
     /// brackets after it, so the row reads as an order and not as a bare number ("BUY 1 ($12)").
@@ -166,9 +165,6 @@ public sealed partial class GoldFeverGame
     /// upgrade line shows the gear the miner carries, an arrow to what the next tier makes of it and
     /// a miniature of that next piece of gear.
     /// </summary>
-=======
-    /// <summary>The gear: five upgrade lines plus the water pump installation, each a row with its price.</summary>
->>>>>>> a6a057cea3e710ebb536f216e316c2d5c6c1b82d
     private double DrawGearSection(DrawingContext dc, Rect list, double y, double u)
     {
         SectionTitle(dc, "gear & upgrades", list.X + 2 * u, y, list.Width - 4 * u);
@@ -191,14 +187,6 @@ public sealed partial class GoldFeverGame
             Gear.ShelterDesc[Game.ShelterTier], Game.ShelterUpgradeCost, Game.CanBuyShelter,
             Game.ShelterTier >= Gear.MaxShelterTier, u);
 
-<<<<<<< HEAD
-        y = GearRow(dc, list, y, "elevator", "Mine elevator",
-            Game.HasElevator ? "installed" : Game.ElevatorUnlocked ? "for sale" : "locked", null,
-            Game.ElevatorUnlocked ? "Rides from the surface down to your deepest dig."
-                : "Discover copper ore in the mine to unlock it.",
-            Game.HasElevator ? -1 : Gear.ElevatorCost, Game.CanBuyElevator, Game.HasElevator, u);
-=======
->>>>>>> a6a057cea3e710ebb536f216e316c2d5c6c1b82d
         y = GearRow(dc, list, y, "pump", "Water pump",
             Game.HasPump ? "installed" : Game.PumpUnlocked ? "for sale" : "locked", null,
             Game.PumpUnlocked ? "Flooded shafts cost far less energy once it is installed."
