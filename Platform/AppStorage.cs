@@ -11,7 +11,8 @@ namespace GoldFever;
 public static class AppStorage
 {
     /// <summary>Bump this when the artwork itself changes, to force a fresh unpack.</summary>
-    private const int AssetVersion = 1;
+    /// <remarks>2: the two loose decoration pictures (Horses.jpeg, Wagon.jpeg) joined the sheets.</remarks>
+    private const int AssetVersion = 2;
 
     private const string AssetFolderName = "assets";
     private const string StampFileName = "assets.version";
@@ -19,7 +20,7 @@ public static class AppStorage
     /// <summary>The app's private files directory (set once at start-up).</summary>
     public static string Root { get; private set; } = "";
 
-    /// <summary>Flat folder holding Sheet1..15.jpeg and the program artwork.</summary>
+    /// <summary>Flat folder holding Sheet1..15.jpeg, the two decoration pictures and the program artwork.</summary>
     public static string AssetDir => Path.Combine(Root, AssetFolderName);
 
     /// <summary>The three save slots.</summary>

@@ -248,7 +248,10 @@ public sealed partial class Game
         ShowToast("Ladder placed", 1.2);
     }
 
-    /// <summary>Places one unit of the given buildable item next to the miner, or eats a bread roll.</summary>
+    /// <summary>
+    /// Uses one unit of the given item: a buildable is placed beside the miner, a bread roll is eaten
+    /// and a bottle of lamp oil is poured into the lantern.
+    /// </summary>
     public bool TryPlaceItem(ItemKind kind)
     {
         switch (kind)
@@ -259,6 +262,7 @@ public sealed partial class Game
             case ItemKind.TNT: TryPlaceTnt(); return true;
             case ItemKind.Pump: TryPlacePump(); return true;
             case ItemKind.ElevatorShaft: TryPlaceElevator(); return true;
+            case ItemKind.Oil: TryUseOil(); return true;
             case ItemKind.Bread: TryEatBread(); return true;
             default: return false;
         }

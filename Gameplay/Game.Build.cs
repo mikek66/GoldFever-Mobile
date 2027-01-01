@@ -6,17 +6,19 @@ using GoldFever.World;
 namespace GoldFever.Gameplay;
 
 /// <summary>
-/// Hold-to-open build wheel: shows every placeable item the miner is carrying plus the food in his
-/// pack (pepperoni / bread rolls, +40 energy each) and a Cancel slot. Selection follows the pointer
-/// once it has slid onto the wheel, otherwise the stick / A-D keys cycle through the slots. Releasing
-/// the button places the highlighted item — or eats the roll. The wheel opens on the Cancel slot, so
-/// a plain click (press and release without picking a slot) does nothing.
+/// Hold-to-open build wheel: shows every placeable item the miner is carrying plus the consumables in
+/// his pack (bread rolls, +40 energy each, and lamp oil, which tops the lantern up) and a Cancel
+/// slot. Selection follows the pointer once it has slid onto the wheel, otherwise the stick / A-D
+/// keys cycle through the slots. Releasing the button places the highlighted item — or uses the
+/// consumable. The wheel opens on the Cancel slot, so a plain click (press and release without
+/// picking a slot) does nothing.
 /// </summary>
 public sealed partial class Game
 {
     public static readonly ItemKind[] PlaceableOrder =
     {
-        ItemKind.Ladder, ItemKind.Timber, ItemKind.Bridge, ItemKind.ElevatorShaft, ItemKind.TNT, ItemKind.Pump, ItemKind.Bread,
+        ItemKind.Ladder, ItemKind.Timber, ItemKind.Bridge, ItemKind.ElevatorShaft, ItemKind.TNT, ItemKind.Pump,
+        ItemKind.Oil, ItemKind.Bread,
     };
 
     public const double WheelSlotSize = 46;
@@ -35,7 +37,7 @@ public sealed partial class Game
     public bool BuildWheelOpen { get; private set; }
     public int BuildWheelIndex { get; private set; }
 
-    /// <summary>Items currently shown on the wheel (owned placeables and food, in a fixed order).</summary>
+    /// <summary>Items currently shown on the wheel (owned placeables and consumables, in a fixed order).</summary>
     public IReadOnlyList<ItemKind> WheelItems
     {
         get
@@ -77,7 +79,8 @@ public sealed partial class Game
 
     /// <summary>
     /// Name of the highlight, used by the renderer for the caption. A bread roll is not placed but
-    /// eaten, so the food slot says so rather than leaving the player to guess what releasing does.
+    /// eaten and a bottle of oil is poured into the lantern, so those slots say what releasing does
+    /// rather than leaving the player to guess.
     /// </summary>
     public string WheelCaption
     {
@@ -87,7 +90,12 @@ public sealed partial class Game
             if (BuildWheelIndex < 0 || BuildWheelIndex >= items.Count) return "Cancel";
             ItemInfo info = Items.Get(items[BuildWheelIndex]);
             int n = Pack.Count(info.Kind);
-            string name = info.Kind == ItemKind.Bread ? $"Eat the {info.Name.ToLowerInvariant()}" : info.Name;
+            string name = info.Kind switch
+            {
+                ItemKind.Bread => $"Eat the {info.Name.ToLowerInvariant()}",
+                ItemKind.Oil => $"Pour the {info.Name.ToLowerInvariant()}",
+                _ => info.Name,
+            };
             return n > 1 ? $"{name}  x{n}" : name;
         }
     }

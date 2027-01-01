@@ -97,6 +97,35 @@ public sealed partial class Game
         return true;
     }
 
+    /// <summary>
+    /// Pours one bottle of lamp oil from the pack into the lantern. The bottle does not fill the lamp:
+    /// it tops it up by <see cref="C.OilFuelFraction"/> of a full tank and never past full, so oil is
+    /// bought at the trading post, carried down in the pack and poured when the light runs low.
+    /// Reached from the oil slot on the item wheel.
+    /// </summary>
+    public bool TryUseOil()
+    {
+        Miner m = Miner;
+        if (Pack.Count(ItemKind.Oil) <= 0)
+        {
+            ShowToast("No lamp oil — buy some at the store", 1.6);
+            return false;
+        }
+        if (Fuel >= MaxFuel - 0.5)
+        {
+            ShowToast("The lantern is already full", 1.4);
+            return false;
+        }
+        double gain = Math.Min(MaxFuel - Fuel, MaxFuel * C.OilFuelFraction);
+        Pack.Remove(ItemKind.Oil);
+        Fuel += gain;
+        Floater("+" + (int)Math.Round(gain) + " lamp oil", m.X, m.Top - 6, C.Amber);
+        SpawnSparks(m.X, m.CenterY, 4);
+        PlaySound(SfxCue.Oil, 0.85);
+        ShowToast("Lantern topped up", 1.4);
+        return true;
+    }
+
     // ------------------------------------------------------------------ interactions
 
     private void UpdateInteraction(InputState input)

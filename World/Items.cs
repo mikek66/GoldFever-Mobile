@@ -119,7 +119,8 @@ public static partial class Items
         {
             Kind = ItemKind.Oil, Name = "Lamp Oil", Value = C.OilPrice, Slots = 1, IsSupply = true,
             MinDepth = 0, Sprites = new[] { "light1" }, Icon = "light1",
-            Description = "Refills the lantern.", Tint = (255, 214, 120),
+            Description = "Pours half a tank into the lantern. Use it from the item wheel.",
+            Tint = (255, 214, 120),
         },
         new()
         {

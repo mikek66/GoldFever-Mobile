@@ -63,6 +63,7 @@ public static class SoundBank
             SfxCue.DirtBreak => DirtBreak(),
             SfxCue.WoodBreak => WoodBreak(),
             SfxCue.GemBreak => GemBreak(),
+            SfxCue.Oil => Oil(),
             _ => UiClick(),
         };
         Finish(data);
@@ -679,6 +680,31 @@ public static class SoundBank
             double env = Math.Min(1, t / 0.05) * Math.Exp(-t * 2.6);
             double water = LowPass(LowPass(WhiteNoise(rng), ref lp, 900), ref lp2, 600);
             b[i] = (float)(water * gurgle * env * 2.4);
+        }
+        return b;
+    }
+
+    /// <summary>Pouring a bottle of lamp oil into the lantern: three glugs, then the wick taking it.</summary>
+    private static float[] Oil()
+    {
+        float[] b = Buffer(0.4);
+        Random rng = Noise(SfxCue.Oil);
+        double lp = 0;
+        double[] glugs = { 0.0, 0.11, 0.22 };
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double glug = 0;
+            foreach (double at in glugs)
+            {
+                double dt = t - at;
+                if (dt < 0 || dt > 0.1) continue;
+                double bubble = Math.Sin(Math.PI * dt / 0.1);          // one bubble, swelling then popping
+                glug += Math.Sin(2 * Math.PI * (220 + 700 * dt) * dt) * 0.6 * bubble;
+            }
+            double pour = LowPass(WhiteNoise(rng), ref lp, 750) * 0.9;
+            double env = Math.Min(1, t / 0.02) * Math.Exp(-t * 6);
+            b[i] = (float)((glug + pour) * env);
         }
         return b;
     }

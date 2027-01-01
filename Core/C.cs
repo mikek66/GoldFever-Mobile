@@ -10,16 +10,20 @@ public static class C
     public const int WorldW = 180;          // tiles: the mine is 50 % wider than the original 120
     public const int WorldH = 544;          // tiles (row 0 = top of the sky): 16 sky rows over 528 mine rows
     public const int SurfaceRow = 16;       // first grass row
-    public const int ShaftXL = 35;          // 2 wide mine shaft: columns 35 & 36
-    public const int ShaftXR = 36;
+    // The camp and the mine head stand ten tiles further east than they used to: the first stretch
+    // of prairie is left free so the covered wagon can be parked on the far left of the claim (see
+    // WorldView.DrawProps). A shift saved before that slide has its shaft and its miner where the
+    // old layout had them, so it no longer matches the mine this code generates.
+    public const int ShaftXL = 45;          // 2 wide mine shaft: columns 45 & 46
+    public const int ShaftXR = 46;
     public const int MineFloorRow = SurfaceRow + 14; // floor of the starter cavern
     /// <summary>Deepest tile row the miner can dig to, in tiles below the surface.</summary>
     public const int MaxDepthTiles = WorldH - 1 - SurfaceRow;
 
-    public const int ShelterCol = 12;       // centre column of the shelter
-    public const int StoreCol = 24;         // centre column of the trading post
-    public const int HomesteadACol = 54;    // centre columns of the two Sheet15 homesteads, which
-    public const int HomesteadBCol = 97;    // stand out along the claim as scenery only
+    public const int ShelterCol = 22;       // centre column of the shelter
+    public const int StoreCol = 34;         // centre column of the trading post
+    public const int HomesteadACol = 64;    // centre columns of the two Sheet15 homesteads, which
+    public const int HomesteadBCol = 107;   // stand out along the claim as scenery only
     public const int DepthFeetPerTile = 5;
 
     // ---- player movement ----
@@ -78,6 +82,12 @@ public static class C
     public const int PumpPrice = 28;
     public const int BreadPrice = 12;
     public const int OilPrice = 12;
+    /// <summary>
+    /// How much of a full tank one bottle of lamp oil pours into the lantern. A bottle tops the lamp
+    /// up by this fraction of its tank and never past full, so oil is carried down the mine in the
+    /// pack and poured when the light runs low instead of filling the lantern on the spot.
+    /// </summary>
+    public const double OilFuelFraction = 0.5;
 
     // ---- boulders ----
     public const double BoulderWiggleTime = 1.7;

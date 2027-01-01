@@ -144,7 +144,7 @@ public sealed partial class GoldFeverGame
         "JUMP      hold to swim upward, tap to hop off a ladder",
         "PROMPT     tap the gold button — rest, trade, ride the lift",
         "USE        hold to open the item wheel (ladder, support,",
-        "                 plank, TNT, pump, shaft, bread +40 energy):",
+        "                 plank, TNT, pump, shaft, oil, bread +40):",
         "                 slide the stick to choose, release to use",
         "II           pause · save, load, help, sound and volume",
         "",

@@ -1,7 +1,8 @@
 # Gold Fever — Android
 
 The mining game from `..\GoldFever` (the C#/WPF desktop build) running on a phone. It is the same
-game: the same fifteen sprite sheets, the same 180 × 544 tile mine, the same day cycle, the same
+game: the same fifteen sprite sheets (and the two loose decoration pictures, the hitched horses and
+the covered wagon), the same 180 × 544 tile mine, the same day cycle, the same
 balance numbers, and — for most of the code — the same source files.
 
 ## What runs on the phone
@@ -48,8 +49,15 @@ Five files differ from the desktop build, each for a phone-shaped reason:
 | `Rendering/WorldView.cs` | rewritten: the WPF `FrameworkElement`, its mouse handling and its `OnRender` become a plain viewport plus the on-screen joystick, driven by the Android view |
 | `Rendering/WorldView.Render.cs` | `OnRender` is a normal method instead of an override |
 | `Core/GameFont.cs` | the WPF-control builder (`CreateText`) is dropped; the HUD draws the gold glyphs straight onto the canvas |
-| `Core/SpriteAtlas.cs` | after the atlas is built the sheets' pixel buffers are released (except sheet 3, which the gold font samples), because a phone heap is much smaller |
+| `Core/SpriteAtlas.cs` | the sheet-name map is private here (the desktop's asset viewer lists the sheets by name), and after the atlas is built the sheets' pixel buffers are released (except sheet 3, which the gold font samples), because a phone heap is much smaller |
 | `Gameplay/SaveGame.cs` | the save folder defaults to the app's private storage |
+
+Three files differ only in the brush plumbing: the phone's mini-WPF can move a frozen
+`RadialGradientBrush` onto a light with `MoveTo`, so the lantern, the sky, the vignette, the glows
+and the artifact halos are pooled here where the desktop builds a fresh brush per light per frame.
+`Core/C.cs` also keys its shared-brush cache with `Color.ToArgb()`, which only the mini-WPF colour
+has. The camp layout, the two decoration sheets, the surface props and the material sound cues are
+shared with the desktop build verbatim.
 
 Everything Android-specific is new code:
 
@@ -69,7 +77,7 @@ Everything Android-specific is new code:
 | **DIG** (hold) | swing the pick; the stick aims it — up = ceiling, down = floor, sideways = wall, neutral = the cell in front |
 | **JUMP** | jump · hold to swim upward · tap to hop off a ladder |
 | **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post*, *Ride the elevator down* — and a tap on it does that |
-| **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, bread roll), release to use — a roll is eaten (+40 energy), everything else is placed |
+| **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, lamp oil, bread roll), release to use — a roll is eaten (+40 energy), a bottle of oil tops the lantern up, everything else is placed |
 | **II** | pause: save, load, help, sound on/off, volume, quit to title |
 | Trading post | drag the list up or down to scroll · tap BUY / SELL to trade |
 | Back gesture | pause first, then leave the game |
@@ -114,6 +122,17 @@ adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
 * The artwork lives in `Assets/` (copied from `..\GoldFever\assets`) and is packed into the APK. On
   the first launch it is unpacked into the app's files folder, because the atlas loader wants real
   files; bump `AppStorage.AssetVersion` after changing a sheet to force a re-unpack.
+* `Assets/Horses.jpeg` and `Assets/Wagon.jpeg` are single pictures rather than sprite strips, so the
+  atlas reads them as sheets 16 and 17 with one region each (`deco_horses`, `deco_wagon`): the
+  covered wagon is parked on the far left of the claim, out on the ten tiles of prairie the camp's
+  slide left empty (the camp, the mine head, the homesteads and every Sheet14 set-piece stand ten
+  tiles further east — see `Core/C.cs`), its tailgate lantern
+  throwing the same warm, flickering light as the camp fire, and the hitched horses stand on the
+  claim beside the far homestead. They are scenery only — nothing to knock on, no label. Both the
+  regions and the slide are shared with `..\GoldFever` now, as are the material cues below.
+* A shift saved before that slide carries the old shaft and the old camp in its mine, so it no
+  longer matches the world this build generates: drop those saves (`adb shell pm clear
+  com.goldfever.mobile`, or uninstall the app) rather than carry them over.
 * Saves and sound settings live in the app's private storage (`files/GoldFever/saves`,
   `files/settings/sound.json`), so uninstalling removes them.
 * The slots card only offers SAVE while the shift has moved on since its slot was written (something
@@ -123,8 +142,8 @@ adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
 * The desktop build's developer aids (test cash, level inspector, asset viewer, self tests) are not
   part of the phone build; the `--shot` capture flags are replaced by `tools/Capture.ps1`.
 * `Audio/SfxCue.cs`, `Audio/SoundBank.cs` and `Gameplay/Game.Digging.cs` carry the material cues
-  (`PickDirt`, `PickWood`, `PickOre`, `PickGem`, `PickWhiff`, `DirtBreak`, `WoodBreak`, `GemBreak`)
-  and no longer match `..\GoldFever` byte for byte; mirror them if the two builds should stay
-  identical. The rest of the simulation is still shared verbatim.
+  (`PickDirt`, `PickWood`, `PickOre`, `PickGem`, `PickWhiff`, `DirtBreak`, `WoodBreak`, `GemBreak`);
+  both builds share them verbatim. The desktop's mixer keeps its own per-cue gaps, which mirror the
+  ones here. The rest of the simulation is still shared verbatim.
 
 | `Audio/SoundBank.cs`, `SfxCue.cs` | the synthesized sound effects |

@@ -28,6 +28,8 @@ public sealed class Sprite
 /// Loads the sprite sheets from the assets folder and cuts every sprite listed in
 /// <see cref="AtlasData.Regions"/> out of them. Regions are loose rectangles; the real
 /// (tight) bounds are found by scanning pixels so dark-background padding never shows up.
+/// The fifteen numbered strips are joined by the two loose decoration pictures, which are read as
+/// sheets 16 and 17.
 /// </summary>
 public static class SpriteAtlas
 {
@@ -35,18 +37,18 @@ public static class SpriteAtlas
     private const int Tolerance = 30;
 
     /// <summary>
-    /// The buildings (the two homesteads, the trading post and the shelter tiers) are the one place
-    /// the flat sheet background also shows up <em>inside</em> the art: it is the joint between two
-    /// logs, the shadow line under a shingle and the glass in a window. Those are keyed with a much
-    /// tighter tolerance, since the sheets' background is flat to within two or three levels.
+    /// The tight key (see <see cref="KeysTight"/>) cuts the sheet's flat background only where it
+    /// sits that close to the background colour — a couple of levels, which is all the JPEG noise
+    /// the sheets carry — so the art's own near-black linework keeps its pixels.
     /// </summary>
-    private const int BuildingTolerance = 6;
+    private const int TightTolerance = 6;
 
     /// <summary>
-    /// Background on a building at least this many pixels thick is cut away; anything thinner is one
-    /// of those joints and is filled back in, so no sky shows through a wall, a roof or a window.
+    /// Background at least this many pixels thick is cut away; anything thinner is one of the thin
+    /// background-coloured joints the buildings are drawn with, and is filled back in, so no sky
+    /// shows through a wall, a roof or a window.
     /// </summary>
-    private const int BuildingSlitRadius = 2;
+    private const int TightSlitRadius = 2;
 
     private static readonly Dictionary<string, Sprite> Sprites = new();
     private static readonly List<BitmapSource> Sheets = new();
@@ -55,7 +57,18 @@ public static class SpriteAtlas
     private static readonly int[] _heights = new int[SheetCountMax + 1];
     private static readonly int[] _backgrounds = new int[SheetCountMax + 1];
 
-    public const int SheetCountMax = 15;
+    public const int SheetCountMax = 17;
+
+    /// <summary>
+    /// The file a sheet's art lives in: Sheet1..15 are the numbered strips, while the two loose
+    /// decoration pictures — the hitched horses and the covered wagon — are sheets 16 and 17.
+    /// </summary>
+    private static string SheetFile(int sheet) => sheet switch
+    {
+        16 => "Horses.jpeg",
+        17 => "Wagon.jpeg",
+        _ => $"Sheet{sheet}.jpeg",
+    };
 
     public static bool IsLoaded => Sprites.Count > 0;
     public static int SheetCount => Sheets.Count;
@@ -69,7 +82,7 @@ public static class SpriteAtlas
 
         for (int i = 1; i <= SheetCountMax; i++)
         {
-            string path = Path.Combine(assetsDir, $"Sheet{i}.jpeg");
+            string path = Path.Combine(assetsDir, SheetFile(i));
             if (!File.Exists(path))
             {
                 if (i <= 4) throw new FileNotFoundException($"Sprite sheet missing: {path}");
@@ -129,10 +142,11 @@ public static class SpriteAtlas
             int bg = _backgrounds[sheet];
             int bgR = (bg >> 16) & 255, bgG = (bg >> 8) & 255, bgB = bg & 255;
 
-            // the buildings are keyed tighter than the rest of the art, and their hairline background
-            // slivers are filled back in (see BuildingTolerance); everything else keeps the plain key
-            bool building = IsBuilding(name);
-            int tolerance = building ? BuildingTolerance : Tolerance;
+            // the buildings and the two decoration pictures are keyed tighter than the rest of the
+            // art, and their hairline background slivers are filled back in (see TightTolerance);
+            // everything else keeps the plain key
+            bool tight = KeysTight(name);
+            int tolerance = tight ? TightTolerance : Tolerance;
 
             int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
             int loX = Math.Max(0, x0), hiX = Math.Min(W, x1);
@@ -180,7 +194,7 @@ public static class SpriteAtlas
                 Name = name,
                 Sheet = sheet,
                 Rect = rect,
-                Bitmap = BuildKeyed(sheet, rect, tolerance, building ? BuildingSlitRadius : 0),
+                Bitmap = BuildKeyed(sheet, rect, tolerance, tight ? TightSlitRadius : 0),
                 AnchorX = anchorX,
                 AnchorY = anchorY,
             };
@@ -197,18 +211,22 @@ public static class SpriteAtlas
     }
 
     /// <summary>
-    /// True for the sprites that put a building on the surface: the homesteads and the trading post of
-    /// sheet 15 and the nine shelter tiers of sheet 8. They are the only art whose own joints, shingle
-    /// shadows and window glass are painted in the sheet's flat background colour.
+    /// True for the sprites that carry their own near-black linework and are keyed tight so it
+    /// survives: the buildings on the surface — the homesteads and the trading post of sheet 15 and
+    /// the nine shelter tiers of sheet 8, whose joints, shingle shadows and window glass are painted
+    /// in the sheet's flat background colour — and the two loose decoration pictures of sheets 16
+    /// and 17, whose outlines are dark enough that the plain key would eat them away.
     /// </summary>
-    private static bool IsBuilding(string name) => name.StartsWith("bld_") || name.StartsWith("shelter");
+    private static bool KeysTight(string name)
+        => name.StartsWith("bld_") || name.StartsWith("shelter") || name.StartsWith("deco_");
 
     /// <summary>
     /// The art pack is delivered as JPEG sheets with a flat dark background. This crops a rect and
     /// turns background-coloured pixels transparent so props blend into the sky and cave. Passing a
-    /// slit radius switches on the keying the buildings use: background only goes if it is that many
-    /// pixels thick, so the flat colour the art uses for a joint between two boards, a shadow line
-    /// under a shingle or the glass in a window stays painted instead of becoming a hole.
+    /// slit radius switches on the tight key the buildings and the decoration pictures use:
+    /// background only goes if it is that many pixels thick, so the flat colour the art uses for a
+    /// joint between two boards, a shadow line under a shingle or the glass in a window stays painted
+    /// instead of becoming a hole.
     /// </summary>
     public static BitmapSource BuildKeyed(int sheet, Int32Rect rect, int tolerance = Tolerance, int slitRadius = 0)
     {

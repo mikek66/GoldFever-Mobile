@@ -138,7 +138,7 @@ public sealed partial class GoldFeverGame
         {
             bool canBuy = Game.CanBuySupply(kind);
             Button(dc, $"store.buy:{kind}", new Rect(right - bw, row.Y + 11 * u, bw, bh),
-                kind == ItemKind.Oil ? $"${info.Value}" : $"BUY {info.Value}", canBuy, 11.5 * u, primary: canBuy);
+                BuyLabel(info.Value), canBuy, 11.5 * u, primary: canBuy);
             Button(dc, $"store.sellsupply:{kind}", new Rect(right - bw - gap - bw, row.Y + 11 * u, bw, bh), "SELL 1", true, 11.5 * u);
             Button(dc, $"store.sellsupplyall:{kind}", new Rect(right - (bw + gap) * 2 - allW, row.Y + 11 * u, allW, bh),
                 SellAllLabel("SELL ALL", Items.BuyBackPrice(kind) * count), true, 11.5 * u);
@@ -153,31 +153,47 @@ public sealed partial class GoldFeverGame
     /// </summary>
     private static string SellAllLabel(string label, int total) => total > 0 ? $"{label} ${total:N0}" : label;
 
-    /// <summary>The gear: five upgrade lines plus the two installations, each a row with its price.</summary>
+    /// <summary>
+    /// The label of a buy button: how many pieces a tap puts in the pack and what it costs in
+    /// brackets after it, so the row reads as an order and not as a bare number ("BUY 1 ($12)").
+    /// Every provision fills the pack, so the same label fits the lot.
+    /// </summary>
+    private static string BuyLabel(int price) => $"BUY 1 (${price:N0})";
+
+    /// <summary>
+    /// The gear: five upgrade lines plus the two installations, each a row with its price. An
+    /// upgrade line shows the gear the miner carries, an arrow to what the next tier makes of it and
+    /// a miniature of that next piece of gear.
+    /// </summary>
     private double DrawGearSection(DrawingContext dc, Rect list, double y, double u)
     {
         SectionTitle(dc, "gear & upgrades", list.X + 2 * u, y, list.Width - 4 * u);
         y += 32 * u;
 
-        y = GearRow(dc, list, y, "pick", "Pickaxe", Gear.PickName[Game.PickTier], Gear.PickDesc[Game.PickTier],
+        y = GearRow(dc, list, y, "pick", "Pickaxe", Gear.PickName[Game.PickTier],
+            NextTier(Gear.PickName, Game.PickTier, Gear.MaxTier), Gear.PickDesc[Game.PickTier],
             Game.PickUpgradeCost, Game.CanBuyPick, Game.PickTier >= Gear.MaxTier, u);
-        y = GearRow(dc, list, y, "pack", "Backpack", Gear.PackName[Game.PackTier], $"{Game.Pack.Capacity} slots",
+        y = GearRow(dc, list, y, "pack", "Backpack", Gear.PackName[Game.PackTier],
+            NextTier(Gear.PackName, Game.PackTier, Gear.MaxTier), $"{Game.Pack.Capacity} slots",
             Game.PackUpgradeCost, Game.CanBuyPack, Game.PackTier >= Gear.MaxTier, u);
-        y = GearRow(dc, list, y, "light", "Lamp", Gear.LightName[Game.LightTier], Gear.LightDesc[Game.LightTier],
+        y = GearRow(dc, list, y, "light", "Lamp", Gear.LightName[Game.LightTier],
+            NextTier(Gear.LightName, Game.LightTier, Gear.MaxTier), Gear.LightDesc[Game.LightTier],
             Game.LightUpgradeCost, Game.CanBuyLight, Game.LightTier >= Gear.MaxTier, u);
-        y = GearRow(dc, list, y, "health", "Health", Gear.HealthName[Game.HealthTier], $"{Game.MaxHealth} max health",
+        y = GearRow(dc, list, y, "health", "Health", Gear.HealthName[Game.HealthTier],
+            NextTier(Gear.HealthName, Game.HealthTier, Gear.MaxTier), $"{Game.MaxHealth} max health",
             Game.HealthUpgradeCost, Game.CanBuyHealth, Game.HealthTier >= Gear.MaxTier, u);
         y = GearRow(dc, list, y, "shelter", "Shelter", Gear.ShelterName[Game.ShelterTier],
+            NextTier(Gear.ShelterName, Game.ShelterTier, Gear.MaxShelterTier),
             Gear.ShelterDesc[Game.ShelterTier], Game.ShelterUpgradeCost, Game.CanBuyShelter,
             Game.ShelterTier >= Gear.MaxShelterTier, u);
 
         y = GearRow(dc, list, y, "elevator", "Mine elevator",
-            Game.HasElevator ? "installed" : Game.ElevatorUnlocked ? "for sale" : "locked",
+            Game.HasElevator ? "installed" : Game.ElevatorUnlocked ? "for sale" : "locked", null,
             Game.ElevatorUnlocked ? "Rides from the surface down to your deepest dig."
                 : "Discover copper ore in the mine to unlock it.",
             Game.HasElevator ? -1 : Gear.ElevatorCost, Game.CanBuyElevator, Game.HasElevator, u);
         y = GearRow(dc, list, y, "pump", "Water pump",
-            Game.HasPump ? "installed" : Game.PumpUnlocked ? "for sale" : "locked",
+            Game.HasPump ? "installed" : Game.PumpUnlocked ? "for sale" : "locked", null,
             Game.PumpUnlocked ? "Flooded shafts cost far less energy once it is installed."
                 : "Discover silver ore in the mine to unlock it.",
             Game.HasPump ? -1 : Gear.PumpCost, Game.CanBuyPump, Game.HasPump, u);
@@ -185,8 +201,31 @@ public sealed partial class GoldFeverGame
         return y + 8 * u;
     }
 
-    private double GearRow(DrawingContext dc, Rect list, double y, string id, string title, string level,
-        string detail, int cost, bool canBuy, bool owned, double u)
+    /// <summary>The tier above <paramref name="tier"/>, or null when the line is already at the top.</summary>
+    private static string? NextTier(string[] names, int tier, int maxTier)
+        => tier < maxTier ? names[tier + 1] : null;
+
+    /// <summary>Where the detail column of a gear row starts, in dp from the row's left edge.</summary>
+    private const double GearDetailX = 230;
+
+    /// <summary>
+    /// Sprite of the gear one tier above the miner's, drawn as a miniature at the end of the gear
+    /// line so the row shows the iron pick itself — and the field pack, the head lamp, the sturdier
+    /// heart or the bigger shelter — and not only its name. Null when the line is already at its top
+    /// tier, and for the two installations, which have no art of their own.
+    /// </summary>
+    private string? NextGearSprite(string id) => id switch
+    {
+        "pick" => Game.PickTier < Gear.MaxTier ? Gear.PickSprite[Game.PickTier + 1] : null,
+        "pack" => Game.PackTier < Gear.MaxTier ? Gear.PackSprite[Game.PackTier + 1] : null,
+        "light" => Game.LightTier < Gear.MaxTier ? Gear.LightSprite[Game.LightTier + 1] : null,
+        "health" => Game.HealthTier < Gear.MaxTier ? Gear.HealthSprite[Game.HealthTier + 1] : null,
+        "shelter" => Game.ShelterTier < Gear.MaxShelterTier ? $"shelter{Game.ShelterTier + 1}" : null,
+        _ => null,
+    };
+
+    private double GearRow(DrawingContext dc, Rect list, double y, string id, string title, string current,
+        string? next, string detail, int cost, bool canBuy, bool owned, double u)
     {
         double rowH = 56 * u;
         Rect row = new(list.X + 4 * u, y, list.Width - 8 * u, rowH);
@@ -195,8 +234,10 @@ public sealed partial class GoldFeverGame
 
         dc.DrawRoundedRectangle(Paint(255, 255, 255, 0x0C), new Pen(Paint(255, 255, 255, 0x18), 1), row, 10 * u, 10 * u);
         Text(dc, title, row.X + 14 * u, row.Y + 7 * u, 13 * u, TextBrush);
-        Text(dc, level, row.X + 14 * u, row.Y + 26 * u, 11.5 * u, Gold);
-        Text(dc, detail, row.X + 230 * u, row.Y + 8 * u, 11 * u, Muted);
+        // the gear line has the run of the column up to the detail text, clear of it by a gap
+        GearPath(dc, row.X + 14 * u, row.Y + 26 * u, current, next, NextGearSprite(id),
+            (GearDetailX - 14 - 12) * u, u);
+        Text(dc, detail, row.X + GearDetailX * u, row.Y + 8 * u, 11 * u, Muted);
 
         double bw = 100 * u, bh = 36 * u;
         double bx = row.Right - bw - 12 * u;
@@ -204,9 +245,66 @@ public sealed partial class GoldFeverGame
             Text(dc, "OWNED", bx + 18 * u, row.Y + 14 * u, 12 * u, Good);
         else
             Button(dc, $"gear.{id}", new Rect(bx, row.Y + 10 * u, bw, bh),
-                cost > 0 ? $"${cost:N0}" : "BUY", canBuy, 12.5 * u, primary: canBuy);
+                cost > 0 ? $"BUY (${cost:N0})" : "BUY", canBuy, 12.5 * u, primary: canBuy);
 
         return y + rowH + 6 * u;
+    }
+
+    /// <summary>
+    /// The gear line of an upgrade row: what the miner carries now, an arrow and what the next tier
+    /// would give him, with a miniature of that next piece of gear at the end of the line. The parts
+    /// are drawn apart so the current gear stays gold, the arrow muted and the upgrade green, which
+    /// reads at a glance as one step up. An installation, or a line already at its top tier, has no
+    /// next item and stands alone. A long pair of names shrinks a little — icon and all — rather than
+    /// spilling into the detail column, as a button label does in its button.
+    /// </summary>
+    private void GearPath(DrawingContext dc, double x, double y, string current, string? next,
+        string? nextIcon, double room, double u)
+    {
+        double size = 11.5 * u;
+        FormattedText now = Plain(current, size, Gold);
+        if (next == null)
+        {
+            dc.DrawText(now, new Point(x, y));
+            return;
+        }
+
+        // the miniature stands about as tall as the text line it follows; a wide sprite (a shelter)
+        // is held to a little more than that so it cannot crowd the detail column
+        Sprite? icon = nextIcon != null && SpriteAtlas.Has(nextIcon) ? SpriteAtlas.Get(nextIcon) : null;
+        double iconH = 0, iconW = 0;
+        if (icon != null)
+        {
+            iconH = 22 * u;
+            iconW = iconH * icon.Aspect;
+            if (iconW > 30 * u) { iconW = 30 * u; iconH = iconW / icon.Aspect; }
+        }
+
+        FormattedText arrow = Plain("→", size, Muted);
+        FormattedText upgrade = Plain(next, size, Good);
+        double gap = 5 * u;
+        double total = now.Width + gap + arrow.Width + gap + upgrade.Width
+            + (icon != null ? gap + iconW : 0);
+        if (total > room && room > 0)
+        {
+            double fit = room / total;
+            size *= fit;
+            gap *= fit;
+            iconH *= fit;
+            iconW *= fit;
+            now = Plain(current, size, Gold);
+            arrow = Plain("→", size, Muted);
+            upgrade = Plain(next, size, Good);
+        }
+
+        dc.DrawText(now, new Point(x, y));
+        double arrowX = x + now.Width + gap;
+        dc.DrawText(arrow, new Point(arrowX, y));
+        double upgradeX = arrowX + arrow.Width + gap;
+        dc.DrawText(upgrade, new Point(upgradeX, y));
+        if (icon != null)
+            dc.DrawImage(icon.Bitmap, new Rect(upgradeX + upgrade.Width + gap,
+                y + (now.Height - iconH) * 0.5, iconW, iconH));
     }
 
     /// <summary>The shelf: every consumable, always in stock.</summary>
@@ -243,8 +341,7 @@ public sealed partial class GoldFeverGame
             double bw = 104 * u, bh = 34 * u;
             bool canBuy = Game.CanBuySupply(kind);
             Button(dc, $"store.buy:{kind}", new Rect(row.Right - bw - 12 * u, row.Y + 9 * u, bw, bh),
-                kind == ItemKind.Oil ? $"REFILL ${info.Value}" : $"BUY ${info.Value}", canBuy, 11.5 * u, primary: canBuy);
-
+                BuyLabel(info.Value), canBuy, 11.5 * u, primary: canBuy);
             y += rowH + 6 * u;
         }
 

@@ -81,6 +81,12 @@ public sealed partial class Game
 
     // ------------------------------------------------------------------ lifecycle
 
+    /// <summary>
+    /// Ladders a brand-new shift sets out with: enough to climb back out of the starter shaft without
+    /// having to run to the trading post first.
+    /// </summary>
+    public const int StartingLadders = 5;
+
     public void NewGame(int? seed = null)
     {
         World = new MineWorld(seed ?? Random.Shared.Next());
@@ -94,6 +100,7 @@ public sealed partial class Game
         LostValue = 0;
         Pack = new Inventory { Capacity = Gear.PackSlots[0] };
         Pack.Add(ItemKind.Bread, 2);
+        Pack.Add(ItemKind.Ladder, StartingLadders);
         Pumps.Clear();
         Tnts.Clear();
         Elevators.Clear();

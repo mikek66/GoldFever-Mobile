@@ -108,4 +108,7 @@ public enum SfxCue
 
     /// <summary>A gem broke out of its seam: bright shards ringing away.</summary>
     GemBreak,
+
+    /// <summary>A bottle of lamp oil was poured into the lantern.</summary>
+    Oil,
 }

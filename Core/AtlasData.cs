@@ -389,5 +389,13 @@ set_rails:14:1045,575,1285,720
 bld_shed:15:15,262,450,532
 bld_cabin:15:450,232,898,530
 bld_store:15:898,238,1330,532
+# ---------- Sheets 16 + 17: the loose decoration pictures ----------
+# Two single-picture sheets stand beside the strips: sheet 16 is Horses.jpeg (the pair hitched to
+# their rail) and sheet 17 is Wagon.jpeg (the covered wagon). One loose region per sheet covers the
+# whole picture; like the buildings of sheets 8 and 15 they key tight (see SpriteAtlas.KeysTight),
+# because both drawings are outlined in near-black and a plain key would eat the legs off the horses
+# and the spokes out of the wagon's wheels.
+deco_horses:16:300,160,1050,645
+deco_wagon:17:270,130,1160,650
 """;
 }

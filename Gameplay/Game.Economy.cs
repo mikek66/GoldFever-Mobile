@@ -106,7 +106,6 @@ public sealed partial class Game
         ItemInfo info = Items.Get(kind);
         if (!info.IsSupply || !SupplyUnlocked(kind)) return false;
         if (Cash < info.Value) return false;
-        if (kind == ItemKind.Oil) return Fuel < MaxFuel - 0.5;
         return Pack.CanAdd(kind);
     }
 
@@ -115,17 +114,10 @@ public sealed partial class Game
         if (!CanBuySupply(kind)) return false;
         ItemInfo info = Items.Get(kind);
         Cash -= info.Value;
-        if (kind == ItemKind.Oil)
-        {
-            Fuel = MaxFuel;
-            PlaySound(SfxCue.Purchase, 0.8);
-            ShowToast("Lantern refilled", 1.4);
-        }
-        else
-        {
-            Pack.Add(kind);
-            PlaySound(SfxCue.Purchase, 0.8);
-        }
+        Pack.Add(kind);
+        PlaySound(SfxCue.Purchase, 0.8);
+        // the oil is a bottle in the pack like a bread roll, so the miner is told where it went
+        if (kind == ItemKind.Oil) ShowToast("Lamp oil stowed — pour it from the item wheel", 2.2);
         return true;
     }
 

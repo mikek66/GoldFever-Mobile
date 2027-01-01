@@ -180,6 +180,7 @@ public static class Gear
     };
 
     public static readonly double[] MaxHealth = { 100, 135, 175, 225 };
+    public static readonly string[] HealthSprite = { "heart_empty", "heart_half", "heart_full", "heart_gold" };
     public static readonly string[] HealthName = { "Scrawny", "Hardened", "Sturdy", "Unbreakable" };
     public static readonly int[] HealthCost = { 0, 170, 420, 880 };
     public static readonly string[] HealthDesc =

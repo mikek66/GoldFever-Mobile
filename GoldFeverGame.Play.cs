@@ -243,7 +243,7 @@ public sealed partial class GoldFeverGame
         }
 
         if (Game.BuildWheelOpen)
-            Text(dc, "Move the stick to choose  ·  release USE to place or eat", cx, Height - 196 * u,
+            Text(dc, "Move the stick to choose  ·  release USE to use it", cx, Height - 196 * u,
                 12.5 * u, Gold);
     }
 }
