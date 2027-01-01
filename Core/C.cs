@@ -68,7 +68,23 @@ public static class C
     public const int ElevatorFrameTiles = 4;       // rows cleared above the mouth for the head frame, beam and pulley
     public const double ElevatorSpeed = 220;       // px/s the lift car rides while the miner holds up/down
     public const double ElevatorCallSpeed = 280;   // px/s the empty car travels when called to the miner
-    public const int ElevatorShaftPrice = 140;
+    /// <summary>
+    /// What the trading post charges for one loose shaft. A shaft spares a 50 tile climb wherever it
+    /// is sunk, so it is priced as a real purchase instead of as pocket change beside a four dollar
+    /// ladder.
+    /// </summary>
+    public const int ElevatorShaftPrice = 520;
+    /// <summary>
+    /// Depth (tiles below the surface) that the miner has to have worked before the trading post
+    /// stocks an elevator shaft at all. A placed shaft spares a 50 tile climb for the rest of the
+    /// shift, so it is earned deep down: 120 tiles is past the diamond seams and about a quarter of
+    /// the way to the bottom of the mine — far below the starter cavern, where the first copper
+    /// (which alone used to unlock it) lies in the rock. <see cref="ElevatorMinDepthFeet"/> is the
+    /// same gate in the number the HUD shows.
+    /// </summary>
+    public const int ElevatorMinDepthTiles = 120;
+    /// <summary>The elevator's depth gate in feet (5 ft per tile): 120 tiles reads as 600 ft.</summary>
+    public const int ElevatorMinDepthFeet = ElevatorMinDepthTiles * DepthFeetPerTile;
 
     // ---- tnt ----
     public const double TntFuse = 2.3;
@@ -124,11 +140,20 @@ public static class C
         // same few colours thousands of times a second, so each colour is built once and shared
         int argb = c.ToArgb();
         if (BrushCache.TryGetValue(argb, out SolidColorBrush? known)) return known;
+        if (BrushCache.Count >= BrushCacheLimit) BrushCache.Clear();
         SolidColorBrush b = new(c);
         b.Freeze();
         BrushCache[argb] = b;
         return b;
     }
+
+    /// <summary>
+    /// Colours kept. The debris a broken cell throws gives every chip its own shade, so a long shift
+    /// would otherwise leave tens of thousands of brushes (and, on the phone, one Android paint each)
+    /// behind: memory that never comes back, and every collection afterwards has to walk all of them.
+    /// Dropping the table costs one rebuild of the handful of colours the HUD and the tiles reuse.
+    /// </summary>
+    private const int BrushCacheLimit = 512;
 
     private static readonly Dictionary<int, SolidColorBrush> BrushCache = new();
 

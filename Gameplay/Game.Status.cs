@@ -53,7 +53,17 @@ public sealed partial class Game
 
         int feetRow = FeetRow;
         if (feetRow > World.DeepestRowReached) World.DeepestRowReached = feetRow;
-        if (DepthFeet > DeepestDepthFeet) DeepestDepthFeet = DepthFeet;
+        if (DepthFeet > DeepestDepthFeet)
+        {
+            // the first shift that works rock deep enough is worth a word of its own: the trading
+            // post now quotes a mine elevator, and the store is a long climb away
+            if (!ElevatorUnlocked && DepthFeet >= C.ElevatorMinDepthFeet)
+            {
+                PlaySound(SfxCue.Discovery, 0.85);
+                ShowToast($"{C.ElevatorMinDepthFeet:N0} ft down! The trading post now stocks elevator shafts.", 3.2);
+            }
+            DeepestDepthFeet = DepthFeet;
+        }
 
         if (input.EatPressed) TryEatBread();
 
@@ -138,14 +148,6 @@ public sealed partial class Game
         {
             if (Math.Abs(colX - (C.StoreCol + 0.5)) < 1.9) Interact = InteractKind.Store;
             else if (Math.Abs(colX - (C.ShelterCol + 0.5)) < 1.9) Interact = InteractKind.Shelter;
-            else if (HasElevator && World.ElevatorBottomRow > 0 && Math.Abs(colX - (C.ShaftXR + 0.5)) < 1.1)
-                Interact = InteractKind.ElevatorDown;
-        }
-        else if (HasElevator && World.ElevatorBottomRow > 0)
-        {
-            if (Math.Abs(m.X - (C.ShaftXR + 0.5) * C.TS) < C.TS * 0.9
-                && Math.Abs(m.Y - World.ElevatorBottomRow * C.TS) < 12)
-                Interact = InteractKind.ElevatorUp;
         }
 
         if (!input.InteractPressed) return;
@@ -157,31 +159,13 @@ public sealed partial class Game
             case InteractKind.Shelter:
                 SetScreen(ScreenState.Shelter);
                 break;
-            case InteractKind.ElevatorDown:
-                BeginTeleport((C.ShaftXR + 0.5) * C.TS, World.ElevatorBottomRow * C.TS);
-                break;
-            case InteractKind.ElevatorUp:
-                BeginTeleport((C.ShaftXR + 0.5) * C.TS, C.SurfaceRow * C.TS);
-                break;
         }
-    }
-
-    private void BeginTeleport(double x, double y)
-    {
-        _pendingTeleport = true;
-        _teleportX = x;
-        _teleportY = y;
-        FadeTarget = 1;
-        PlaySound(SfxCue.ElevatorDing, 0.55);
-        ShowToast("Elevator humming...", 1.2);
     }
 
     public string PromptText => Interact switch
     {
         InteractKind.Store => "Enter the trading post",
         InteractKind.Shelter => "Rest at the shelter",
-        InteractKind.ElevatorDown => "Ride the elevator down",
-        InteractKind.ElevatorUp => "Ride the elevator up",
         _ => "",
     };
 }

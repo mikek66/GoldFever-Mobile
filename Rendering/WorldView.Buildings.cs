@@ -55,25 +55,13 @@ public sealed partial class WorldView
         Glow(dc, cx, bottom - h * 0.38, 2.5 * C.TS, Color.FromRgb(255, 186, 100), 34);
     }
 
-    private void DrawMine(DrawingContext dc, double cx, double ground, double time)
+    private void DrawMine(DrawingContext dc, double cx, double ground)
     {
         ImgFit(dc, "wood_gate", cx, ground + 10, 4.5 * C.TS, 4.6 * C.TS);
         double railH = 1.5 * C.TS;
         double railW = railH * 148.0 / 54.0;
         ImgFit(dc, "rails", cx + 2.4 * C.TS + railW * 0.5, ground + 10, railW, railH);
         ImgFit(dc, "crate", cx - 2.6 * C.TS, ground + 8, 1.3 * C.TS, 1.3 * C.TS);
-
-        if (_game.HasElevator && _game.World.ElevatorBottomRow > 0)
-        {
-            double col = (C.ShaftXR + 0.5) * C.TS;
-            double bottomY = _game.World.ElevatorBottomRow * C.TS;
-            double topY = ground - 4.3 * C.TS;
-            dc.DrawRectangle(C.Brush(96, 82, 58), null, new Rect(col - 1.6, topY, 3.2, bottomY - topY - 8));
-            ImgFit(dc, "pulley_rope", col, topY + 4, 1.9 * C.TS, 3.3 * C.TS);
-            ImgFit(dc, "cage", col, bottomY + 6, 2.9 * C.TS, 2.9 * C.TS);
-            double flick = 0.8 + 0.2 * Math.Sin(time * 6.0);
-            Glow(dc, col, bottomY - 1.4 * C.TS, 2.4 * C.TS, Color.FromRgb(255, 214, 130), (byte)(55 * flick));
-        }
 
         Label(dc, "MINE", cx, ground + 12 - 4.6 * C.TS - 18, 0.34);
     }

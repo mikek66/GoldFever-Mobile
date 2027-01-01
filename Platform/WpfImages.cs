@@ -151,11 +151,20 @@ namespace System.Windows.Media.Imaging
     using System.Windows;
     using System.Windows.Media;
 
-    /// <summary>A rectangle cut out of another image (sheet crops, ladder sections, wave tiles).</summary>
+    /// <summary>
+    /// A rectangle cut out of another image (sheet crops, ladder sections, wave tiles). Like every
+    /// other source the Android bitmap is cut once and kept: a crop that is drawn every frame - the
+    /// water plate under a flooded cell, the wave on a pool, a ladder rung - must not cut itself a
+    /// fresh bitmap per draw. That churn is what starved the frame loop: each new bitmap is a native
+    /// allocation and a fresh GPU texture, so a view full of water or ladders spent the whole frame
+    /// cutting and uploading them instead of painting, the frame grew past the simulation's time
+    /// step, and the whole game crawled.
+    /// </summary>
     public sealed class CroppedBitmap : BitmapSource
     {
         private readonly BitmapSource _source;
         private readonly Int32Rect _rect;
+        private Bitmap? _bitmap;
 
         public CroppedBitmap(BitmapSource source, Int32Rect sourceRect)
             : base(Math.Max(1, sourceRect.Width), Math.Max(1, sourceRect.Height))
@@ -173,12 +182,16 @@ namespace System.Windows.Media.Imaging
 
         internal override Bitmap Materialize()
         {
+            if (_bitmap != null) return _bitmap;
             Bitmap full = _source.Materialize();
             int x = Math.Clamp(_rect.X, 0, Math.Max(0, full.Width - 1));
             int y = Math.Clamp(_rect.Y, 0, Math.Max(0, full.Height - 1));
             int width = Math.Max(1, Math.Min(PixelWidth, full.Width - x));
             int height = Math.Max(1, Math.Min(PixelHeight, full.Height - y));
-            return Bitmap.CreateBitmap(full, x, y, width, height) ?? full;
+            Bitmap? cropped = Bitmap.CreateBitmap(full, x, y, width, height);
+            if (cropped == null) return full;   // a refused crop is simply retried next time
+            _bitmap = cropped;
+            return cropped;
         }
     }
 

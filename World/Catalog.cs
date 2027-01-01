@@ -215,6 +215,5 @@ public static class Gear
         "A gilded estate on the ridge. Morning energy: 148.",
     };
 
-    public const int ElevatorCost = 480;
     public const int PumpCost = 360;
 }

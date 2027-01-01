@@ -188,8 +188,10 @@ public sealed partial class GoldFeverGame
         dc.DrawText(digLabel, new Point(digFace.X + (digFace.Width - digLabel.Width) * 0.5, digFace.Bottom - 34 * u));
         Register("@dig", digFace);
 
-        Button(dc, "@jump", jump, "JUMP", true, 14 * u);
-        Button(dc, "@build", use, "USE", true, 14 * u);
+        // JUMP and USE wear corners as soft as DIG's, so the thumb cluster reads as one set of
+        // finger buttons rather than two slabs beside a rounded one
+        Button(dc, "@jump", jump, "JUMP", true, 14 * u, radius: 20 * u);
+        Button(dc, "@build", use, "USE", true, 14 * u, radius: 20 * u);
     }
 
     /// <summary>A rounded two-tone bar (the reading the Sheet3 gauges give on the desktop).</summary>

@@ -12,14 +12,6 @@ public sealed partial class Game
     {
         dt = Math.Clamp(dt, 0.0, 0.05);
 
-        Fade = C.MoveTowards(Fade, FadeTarget, dt * 3.4);
-        if (_pendingTeleport && Fade >= 0.995)
-        {
-            Miner.PlaceAt(_teleportX, _teleportY);
-            SnapCamera();
-            _pendingTeleport = false;
-            FadeTarget = 0;
-        }
         if (ToastTimer > 0) ToastTimer -= dt;
         if (Shake > 0) Shake = Math.Max(0, Shake - dt * 2.2);
         if (_fullMsgCooldown > 0) _fullMsgCooldown -= dt;

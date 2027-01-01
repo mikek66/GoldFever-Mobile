@@ -14,7 +14,13 @@ public sealed partial class Game
     public int HealthUpgradeCost => HealthTier < Gear.MaxTier ? Gear.HealthCost[HealthTier + 1] : -1;
     public int ShelterUpgradeCost => ShelterTier < Gear.MaxShelterTier ? Gear.ShelterCost[ShelterTier + 1] : -1;
 
-    public bool ElevatorUnlocked => Discovered.Contains(ItemKind.Copper);
+    /// <summary>
+    /// Elevator shafts reach the shelf only once the miner has worked
+    /// <see cref="C.ElevatorMinDepthFeet"/> feet down. Copper used to unlock them, but copper speckles
+    /// the rock right under the starter cavern, so the shortcut past the long climb was for sale on
+    /// day one; the depth gate spends it on a climb worth sparing.
+    /// </summary>
+    public bool ElevatorUnlocked => DeepestDepthFeet >= C.ElevatorMinDepthFeet;
     public bool PumpUnlocked => Discovered.Contains(ItemKind.Silver);
     public bool TntUnlocked => Discovered.Contains(ItemKind.Coal);
 
@@ -23,7 +29,6 @@ public sealed partial class Game
     public bool CanBuyLight => LightUpgradeCost > 0 && Cash >= LightUpgradeCost;
     public bool CanBuyHealth => HealthUpgradeCost > 0 && Cash >= HealthUpgradeCost;
     public bool CanBuyShelter => ShelterUpgradeCost > 0 && Cash >= ShelterUpgradeCost;
-    public bool CanBuyElevator => ElevatorUnlocked && !HasElevator && Cash >= Gear.ElevatorCost;
     public bool CanBuyPump => PumpUnlocked && !HasPump && Cash >= Gear.PumpCost;
 
     public void BuyPick()
@@ -76,16 +81,6 @@ public sealed partial class Game
         ShowToast($"Shelter upgraded: {Gear.ShelterName[ShelterTier]} (rest gives {MaxEnergy:0} energy)", 2.4);
     }
 
-    public void BuyElevator()
-    {
-        if (!CanBuyElevator) return;
-        Cash -= Gear.ElevatorCost;
-        HasElevator = true;
-        World.BuildElevatorShaft(Math.Max(C.MineFloorRow, World.DeepestRowReached - 1));
-        PlaySound(SfxCue.PlaceMetal, 0.8, -2);
-        ShowToast("Elevator shaft sunk to your deepest dig!", 2.6);
-    }
-
     public void BuyPump()
     {
         if (!CanBuyPump) return;
@@ -98,7 +93,17 @@ public sealed partial class Game
     public bool SupplyUnlocked(ItemKind kind) => kind switch
     {
         ItemKind.TNT => TntUnlocked,
+        // the shaft is the shortcut past the long climb, so it is not sold until the depth gate opens
+        ItemKind.ElevatorShaft => ElevatorUnlocked,
         _ => true,
+    };
+
+    /// <summary>Why a supply on the shelf is still locked, worded for the row that shows it.</summary>
+    public string SupplyLockedHint(ItemKind kind) => kind switch
+    {
+        ItemKind.TNT => "Locked — discover coal in the mine to unlock it.",
+        ItemKind.ElevatorShaft => $"Locked — dig to {C.ElevatorMinDepthFeet:N0} ft to unlock it.",
+        _ => "Locked — discover the ore that unlocks it.",
     };
 
     public bool CanBuySupply(ItemKind kind)
@@ -175,7 +180,6 @@ public sealed partial class Game
     {
         Day++;
         ResetForMorning();
-        if (HasElevator) World.BuildElevatorShaft(Math.Max(C.MineFloorRow, World.DeepestRowReached - 1));
         SetScreen(ScreenState.Playing);
         PlaySound(SfxCue.Sleep, 0.8);
         ShowToast($"Day {Day} — rested and ready", 2.6);

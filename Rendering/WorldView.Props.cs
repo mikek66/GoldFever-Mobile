@@ -121,6 +121,6 @@ public sealed partial class WorldView
 
         DrawShelter(dc, shX, ground, time);
         DrawStore(dc, stX, ground, time);
-        DrawMine(dc, mineX, ground, time);
+        DrawMine(dc, mineX, ground);
     }
 }
