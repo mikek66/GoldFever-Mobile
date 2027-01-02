@@ -27,6 +27,9 @@ public sealed partial class GoldFeverGame
     /// <summary>The mixer; created once the assets are unpacked.</summary>
     public AudioEngine Audio { get; private set; } = null!;
 
+    /// <summary>The vibration motor; created once the assets are unpacked.</summary>
+    public HapticEngine Haptics { get; private set; } = null!;
+
     /// <summary>Screen size in pixels and the dp scale (sizes in the UI are written in dp).</summary>
     public double Width { get; private set; }
     public double Height { get; private set; }
@@ -34,6 +37,13 @@ public sealed partial class GoldFeverGame
 
     /// <summary>The screen a help card returns to.</summary>
     public ScreenState HelpReturn = ScreenState.MainMenu;
+
+    /// <summary>
+    /// True while the thumb controls are laid out for a left-handed player: the stick on the
+    /// bottom-right, DIG / JUMP / USE on the bottom-left. It is the player's own habit rather than
+    /// the shift's, so it is kept in <see cref="ControlsSettings"/> and switched from the pause card.
+    /// </summary>
+    public bool LeftHanded { get; private set; }
 
     // ---- save slots ----
     public int ActiveSlot { get; set; }
@@ -111,13 +121,21 @@ public sealed partial class GoldFeverGame
         _artwork = LoadArtwork("GoldFeverIcon.jpeg");
 
         Audio = new AudioEngine();
-        SoundSettings.Load(Audio);
+        Haptics = new HapticEngine();
+        SoundSettings.Load(Audio, Haptics);
         Android.Util.Log.Info("GoldFever", $"sound: available={Audio.Available}, "
                                          + $"volume={Audio.Volume:0.00}, on={Audio.Enabled}");
+        Android.Util.Log.Info("GoldFever", $"haptics: available={Haptics.Available}, on={Haptics.Enabled}");
 
-        // the simulation raises cues, the mixer turns them into sound: without this line the mine
-        // has no voice at all and only the HUD's own clicks are heard
-        Game.Sound += (cue, gain, pitch) => Audio.Play(cue, gain, pitch);
+        // the thumb layout is the player's own preference, kept with the sound settings
+        LeftHanded = ControlsSettings.Load();
+        View.LeftHanded = LeftHanded;
+        Android.Util.Log.Info("GoldFever", $"controls: {(LeftHanded ? "left-handed" : "right-handed")}");
+
+        // the simulation raises cues, the host turns them into sound and into the heavy moments the
+        // phone can feel: without this line the mine has no voice at all and only the HUD's own
+        // clicks are heard
+        Game.Sound += OnGameSound;
 
         Game.ScreenChanged += OnScreenChanged;
         Game.NewGame();
@@ -369,15 +387,106 @@ public sealed partial class GoldFeverGame
         }
     }
 
+    /// <summary>
+    /// One cue from the mine: the mixer plays it, and the phone feels the heavy ones. Haptics ride on
+    /// the sound cues because a cue already carries its gain, which is how near the camera the thing
+    /// happened and how hard it was — so the simulation stays as far from the motor as it is from
+    /// the audio device, and the two builds keep sharing the same simulation files verbatim.
+    /// </summary>
+    private void OnGameSound(SfxCue cue, double gain, double pitch)
+    {
+        Audio.Play(cue, gain, pitch);
+
+        switch (cue)
+        {
+            // a boulder that has started to give way: a warning tick once it is close enough to
+            // matter (its gain is 0.7 * proximity, so 0.3 is a boulder roughly twelve tiles from
+            // the camera — inside the screen, where its fall can still catch the miner)
+            case SfxCue.Rumble:
+                if (gain >= 0.3) Haptics.Play(HapticCue.BoulderRumble, Strength(gain, 0.3, 0.7));
+                break;
+
+            // a boulder hitting the floor (0.85 * (0.3 + 0.7 * proximity): 0.26 at the far edge of
+            // the screen, 0.85 under the miner's feet) — one heavy thud, harder the nearer it came
+            // down. Anything past about sixteen tiles away is not felt at all.
+            case SfxCue.BoulderLand:
+                if (gain >= 0.42) Haptics.Play(HapticCue.BoulderLand, Strength(gain, 0.42, 0.85));
+                break;
+
+            // the bit ringing off something it cannot bite, the hard boulder: it always rings in the
+            // miner's own hands (0.9 * (0.45 + 0.55 * proximity)), so it is always felt, and it is
+            // the sharpest thing the motor does short of TNT
+            case SfxCue.PickClang:
+                Haptics.Play(HapticCue.PickClang, Strength(gain, 0.45, 0.9));
+                break;
+
+            // a fall ending. The gain carries the landing speed scaled to MaxFall (0.35..1.0) times
+            // the camera's distance: hopping down one tile never lands hard enough to raise the sound
+            // at all, a two-tile drop reads about 0.52 and a full-speed drop (six tiles or more) 0.91.
+            // From about three tiles on the fall is felt, and the longer it was the harder the bump.
+            case SfxCue.Land:
+                if (gain >= 0.7) Haptics.Play(HapticCue.HardLanding, Strength(gain, 0.7, 0.9));
+                break;
+
+            // TNT (0.95 * (0.3 + 0.7 * proximity)): the hardest buzz the motor has for a blast close
+            // by, a lighter one for a stick that went off some twelve tiles away, and nothing at all
+            // for one on the far side of the mine
+            case SfxCue.Explosion:
+                if (gain >= 0.55) Haptics.Play(HapticCue.Explosion, Strength(gain, 0.55, 0.95));
+                break;
+
+            // a roof that has started to give way (0.85 * (0.35 + 0.65 * proximity)): the same gravel
+            // tick a boulder lets out before it falls, for a ceiling close enough to come down on him
+            case SfxCue.CaveCreak:
+                if (gain >= 0.35) Haptics.Play(HapticCue.BoulderRumble, Strength(gain, 0.35, 0.85));
+                break;
+
+            // the roof letting go (0.95 * (0.3 + 0.7 * proximity)): the longest, heaviest buzz the motor
+            // has that is not TNT, and only felt while the fall is near enough to matter
+            case SfxCue.CaveIn:
+                if (gain >= 0.45) Haptics.Play(HapticCue.CaveIn, Strength(gain, 0.45, 0.95));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// How hard a cue should be felt: 0..1 across the part of its gain range that matters, kept
+    /// above a third so a cue that only just made the cut is a clear pulse instead of a motor that
+    /// barely turns.
+    /// </summary>
+    private static double Strength(double gain, double faintest, double loudest)
+        => 0.35 + 0.65 * Math.Clamp((gain - faintest) / (loudest - faintest), 0.0, 1.0);
+
     private void SoundToggle()
     {
         Audio.Enabled = !Audio.Enabled;
         SaveSoundSettings();
     }
 
+    /// <summary>The pause card's vibration switch: a confirming tick says the motor is back on.</summary>
+    private void HapticsToggle()
+    {
+        Haptics.Enabled = !Haptics.Enabled;
+        SaveSoundSettings();
+        if (Haptics.Enabled) Haptics.Play(HapticCue.Tick);
+    }
+
+    /// <summary>
+    /// The pause card's handedness switch: mirrors the stick and the thumb buttons into the other
+    /// corner, and lets go of the stick on the way (see <see cref="WorldView.LeftHanded"/>), so the
+    /// layout never changes under a finger that is still holding it.
+    /// </summary>
+    private void LeftHandedToggle()
+    {
+        LeftHanded = !LeftHanded;
+        View.LeftHanded = LeftHanded;
+        ControlsSettings.Save(LeftHanded);
+        Android.Util.Log.Info("GoldFever", $"controls: {(LeftHanded ? "left-handed" : "right-handed")}");
+    }
+
     private void SaveSoundSettings()
     {
-        try { SoundSettings.Save(Audio); } catch (Exception) { }
+        try { SoundSettings.Save(Audio, Haptics); } catch (Exception) { }
     }
 
     // ------------------------------------------------------------------ helpers

@@ -114,4 +114,10 @@ public enum SfxCue
 
     /// <summary>A lightning bolt over the claim: a crack overhead, then the long roll of it going away.</summary>
     Thunder,
+
+    /// <summary>Roof rock shifting overhead: the low groan of a ceiling that is about to let go.</summary>
+    CaveCreak,
+
+    /// <summary>A roof coming down: one heavy crunch and the rumble of the fall.</summary>
+    CaveIn,
 }

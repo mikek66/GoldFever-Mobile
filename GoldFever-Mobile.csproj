@@ -33,4 +33,10 @@
     <AndroidAsset Include="Assets\*" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- out/ is the git-ignored scratch folder (device captures, layout tools that are not part of
+         the game); an SDK project compiles every .cs it can see, so keep them out of the APK -->
+    <Compile Remove="out\**" />
+  </ItemGroup>
+
 </Project>

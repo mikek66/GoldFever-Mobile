@@ -88,7 +88,8 @@ public static partial class Items
         {
             Kind = ItemKind.Timber, Name = "Ceiling Support", Value = C.TimberPrice, Slots = 1, StackMax = SupplyStack, IsSupply = true,
             MinDepth = 0, Sprites = new[] { "timber_frame" }, Icon = "timber_frame",
-            Description = "Props up a wobbly boulder or a loose ceiling. Cheap and always in stock.", Tint = (170, 126, 76),
+            Description = $"Props up a wobbly boulder or a loose ceiling. A working wider than {C.RoofSafeSpan} tiles needs one before the roof comes down.",
+            Tint = (170, 126, 76),
         },
         new()
         {

@@ -36,6 +36,7 @@ public sealed partial class Game
         int bcx = (int)Math.Floor(cx / C.TS);
         int bcy = (int)Math.Floor(cy / C.TS);
         int r = (int)Math.Ceiling(C.TntRadius);
+        List<(int x, int y)> opened = new();
         for (int y = bcy - r; y <= bcy + r; y++)
         {
             for (int x = bcx - r; x <= bcx + r; x++)
@@ -51,8 +52,12 @@ public sealed partial class Game
                     SpawnDrop((ItemKind)cell.Ore, (x + 0.5) * C.TS, (y + 0.5) * C.TS);
                 World.SetCell(x, y, TileType.Air, cell.Variant);
                 SpawnBurst(x, y, type, 6);
+                opened.Add((x, y));
             }
         }
+        // the hole the blast has just opened may be wider than the rock overhead can arch across: the
+        // roofs are checked once the whole blast is out of the way, so every column sees the same hole
+        foreach ((int x, int y) in opened) DisturbRoof(x, y);
 
         for (int i = Tnts.Count - 1; i >= 0; i--)
         {

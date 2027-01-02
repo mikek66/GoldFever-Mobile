@@ -81,6 +81,13 @@ public sealed partial class GoldFeverGame
         double top = card.Y + 92 * u;
         double bottom = card.Bottom - 14 * u;
         double bh = Math.Clamp((bottom - top - gap * (rows - 1)) / rows, 30 * u, 46 * u);
+        if (top + rows * bh + gap * (rows - 1) > bottom)
+        {
+            // a screen too short for six comfortable rows: the gaps close up before a row is lost,
+            // so the card still shows every button it has
+            gap = Math.Max(2 * u, gap * 0.4);
+            bh = Math.Max(18 * u, (bottom - top - gap * (rows - 1)) / rows);
+        }
         double y = top;
 
         Button(dc, "pause.resume", new Rect(x, y, bw, bh), "RESUME", true, 16 * u, primary: true);
@@ -91,16 +98,26 @@ public sealed partial class GoldFeverGame
         Button(dc, "pause.help", new Rect(x, y, bw, bh), "HOW TO PLAY", true, 15 * u);
         y += bh + gap;
 
+        // three switches share the row: the sound, the vibration motor, and which hand holds the
+        // stick — the last one mirrors the stick and the thumb buttons into the other corner
         double third = (bw - gap * 2) / 3;
         Button(dc, "pause.sound", new Rect(x, y, third, bh),
-            Audio is { Enabled: true } ? "SOUND ON" : "MUTED", true, 13.5 * u);
-        Button(dc, "vol.down", new Rect(x + third + gap, y, third, bh), "VOL –", true, 15 * u);
-        Button(dc, "vol.up", new Rect(x + (third + gap) * 2, y, third, bh), "VOL +", true, 15 * u);
+            Audio is { Enabled: true } ? "SOUND ON" : "MUTED", true, 13 * u);
+        Button(dc, "pause.vib", new Rect(x + third + gap, y, third, bh),
+            Haptics is { Enabled: true } ? "VIB ON" : "VIB OFF", true, 13 * u);
+        Button(dc, "pause.hand", new Rect(x + (third + gap) * 2, y, third, bh),
+            LeftHanded ? "LEFT-HANDED" : "RIGHT-HANDED", true, 13 * u);
         y += bh + gap;
 
-        Text(dc, $"Volume {Audio.Volume * 100:0}%", x + 4 * u, y + 2 * u, 12 * u, Muted);
-        y += 20 * u;
-        Button(dc, "pause.title", new Rect(x, y, bw, Math.Min(bh * 0.82, bottom - y)), "QUIT TO TITLE", true, 14 * u,
+        // the volume pair sits either side of its reading, so the row reads "VOL –  60%  VOL +"
+        double volW = Math.Min(104 * u, bw * 0.28);
+        Button(dc, "vol.down", new Rect(x, y, volW, bh), "VOL –", true, 14 * u);
+        Button(dc, "vol.up", new Rect(x + bw - volW, y, volW, bh), "VOL +", true, 14 * u);
+        FormattedText volume = Plain($"Volume {Audio.Volume * 100:0}%", 12.5 * u, Muted);
+        dc.DrawText(volume, new Point(x + (bw - volume.Width) * 0.5, y + (bh - volume.Height) * 0.5));
+        y += bh + gap;
+
+        Button(dc, "pause.title", new Rect(x, y, bw, Math.Min(bh, bottom - y)), "QUIT TO TITLE", true, 14 * u,
             danger: true);
 
 #if DEBUG
@@ -143,7 +160,7 @@ public sealed partial class GoldFeverGame
 
     private static readonly string[] HelpLines =
     {
-        "MOVE      left thumbstick — walk, climb ladders, swim",
+        "MOVE      thumbstick — walk, climb ladders, swim",
         "                 push down on solid ground to crawl",
         "DIG        hold DIG; the stick aims the swing:",
         "                 up = ceiling, down = floor, sideways = wall",
@@ -152,7 +169,8 @@ public sealed partial class GoldFeverGame
         "USE        hold to open the item wheel (ladder, support,",
         "                 plank, TNT, pump, shaft, oil, bread +40):",
         "                 slide the stick to choose, release to use",
-        "II           pause · save, load, help, sound and volume",
+        "II           pause · save, load, help, sound, volume,",
+        "                 vibration and the LEFT-HANDED switch",
         "",
         "Underground the lantern burns oil and every swing costs",
         "energy — come back up, sell the haul, sleep, dig deeper.",

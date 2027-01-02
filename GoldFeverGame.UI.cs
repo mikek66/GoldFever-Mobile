@@ -266,6 +266,8 @@ public sealed partial class GoldFeverGame
             case "pause.load": OpenSlots(saveMode: false, ScreenState.Paused); break;
             case "pause.help": HelpReturn = ScreenState.Paused; Game.SetScreen(ScreenState.Help); break;
             case "pause.sound": SoundToggle(); break;
+            case "pause.vib": HapticsToggle(); break;
+            case "pause.hand": LeftHandedToggle(); break;
             case "pause.title":
                 AutoSaveActiveSlot(quiet: true);   // the shift is being left behind: no toast either way
                 ClearActiveSlot();

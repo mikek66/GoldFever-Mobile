@@ -12,8 +12,9 @@ balance numbers, and — for most of the code — the same source files.
   boulders that wiggle and fall; TNT with its fuse and blast radius; water that pours, levels out,
   runs straight down a ladder and drowns the careless; the lantern, the oil and the breath meter;
   ladders that settle, planks that
-  carry you, pumps that drain, elevator shafts with a rideable cage; the trading post, the shelter,
-  the day cycle, the three save slots and the fog-of-war map.
+  carry you, pumps that drain, elevator shafts with a rideable cage; roof rock that creaks and comes
+  down once a working is wider than it can arch over, and the timber posts that hold it up; the
+  trading post, the shelter, the day cycle, the three save slots and the fog-of-war map.
 * **Weather and the day.** The clock runs a full twenty-four hours: the sky palette turns over from
   dawn to day to dusk to night, the sun and the moon cross it, the stars come out, and after dark the
   open claim itself goes dim so the lantern lights the ground round the miner. Over that, the sky
@@ -32,6 +33,13 @@ balance numbers, and — for most of the code — the same source files.
   pickaxe tells by ear what it went into: soft ground thuds, stone chips, timber knocks, an ore vein
   rings (coal low, gold high) and a gem chimes — with soil collapsing, timber cracking and gems
   shattering when the cell finally breaks.
+* **Haptic feedback** — the heavy moments are felt as well as heard, on the phone's vibration motor:
+  a boulder that has started to give way ticks a warning, a boulder hitting the floor thuds, the
+  pickaxe ringing off a hard boulder is a sharp double knock, a long fall lands with a deep bump and
+  a stick of TNT is the hardest pulse the motor has. How hard the phone buzzes follows the cue's own
+  gain, so the same events are a jolt under the miner's feet and a lighter thump from the far side
+  of the screen — see *Haptics* below. The pause card carries a **VIB ON/OFF** switch beside the
+  sound one.
 * **Saves in private app storage**, with the same gzip format and the same three-slot panel.
 
 ## How the port works
@@ -86,10 +94,36 @@ Everything Android-specific is new code:
 | file | purpose |
 | --- | --- |
 | `Platform/*.cs` | the mini-WPF layer, and `AppStorage` (unpacks the artwork into app storage on first run) |
+| `Platform/Haptics.cs` | the vibration motor: `HapticCue` patterns over `Vibrator` / `VibratorManager` |
 | `Input/TouchInput.cs` | touch controls → `InputState` (the struct the game already consumes) |
+| `Input/ControlsSettings.cs` | the handedness preference (left-handed controls), kept with the other settings |
 | `GameView.cs` | the `View`: frame loop, `Canvas`, multi-touch |
 | `GoldFeverGame*.cs` | the game host: HUD, action buttons, title screen, pause, help, death card, trading post, shelter, save slots |
 | `Audio/AudioEngine.cs` | the mixer, over `AudioTrack` instead of `winmm` |
+
+## Haptics
+
+The simulation knows nothing about the motor, exactly as it knows nothing about the sound card: it
+raises a cue with a gain and the host decides what to do with it. `GoldFeverGame.OnGameSound` hands
+every cue to the mixer and feels the heavy ones:
+
+| cue | felt as | when |
+| --- | --- | --- |
+| `Rumble` | `HapticCue.BoulderRumble` | a boulder has started to give way, within about twelve tiles of the camera |
+| `BoulderLand` | `HapticCue.BoulderLand` | a boulder hit the floor, within about sixteen tiles |
+| `PickClang` | `HapticCue.PickClang` | the pick rang off a `BoulderHard` it cannot bite — always, it happens in the miner's hands |
+| `Land` | `HapticCue.HardLanding` | a fall of about three tiles or more; a hop down a tile raises neither the sound nor a buzz |
+| `Explosion` | `HapticCue.Explosion` | TNT, within about thirteen tiles |
+| `CaveCreak` | `HapticCue.BoulderRumble` | a roof that has started to give way, within about twenty tiles |
+| `CaveIn` | `HapticCue.CaveIn` | a roof coming down, within about sixteen tiles |
+
+The strength comes from the cue's own gain, which already carries how near the camera the thing was
+(and, for a landing, how fast the miner hit the floor), so a boulder coming down beside him is a jolt
+and one across the screen is a lighter thump. `HapticEngine` turns a strength into a pulse pattern
+(on/off durations plus an amplitude per pulse), keeps the same cue from retriggering faster than its
+minimum gap — a hail of falling boulders reads as a rumble, not a buzz — and is a no-op on a phone
+with no motor or no `VIBRATE` permission, so the game never depends on the feedback being there. The
+switch is kept with the sound settings in `files/settings/sound.json`.
 
 ## Controls
 
@@ -100,13 +134,81 @@ Everything Android-specific is new code:
 | **JUMP** | jump · hold to swim upward · tap to hop off a ladder |
 | **Gold prompt** | the gold button over the thumb names what is in reach — *Rest at the shelter*, *Enter the trading post* — and a tap on it does that |
 | **USE** (hold) | open the item wheel, slide the stick to choose (ladder, ceiling support, plank, elevator shaft, TNT, hand pump, lamp oil, bread roll), release to use — a roll is eaten (+40 energy), a bottle of oil tops the lantern up, everything else is placed |
-| **II** | pause: save, load, help, sound on/off, volume, quit to title |
+| **II** | pause: save, load, help, sound on/off, vibration on/off, left-handed switch, volume, quit to title |
 | Trading post | drag the list up or down to scroll · tap BUY / SELL to trade |
 | Back gesture | pause first, then leave the game |
+
+**Left-handed play.** The pause card carries a **RIGHT-HANDED / LEFT-HANDED** switch that mirrors the
+whole thumb layout into the other corner: the stick moves to the bottom-right and DIG, JUMP and USE
+to the bottom-left, at the same distances in from the edges, and the stick is let go of as it moves
+so the layout never changes under a finger that is still holding it. The choice belongs to the player
+rather than the shift, so it is kept in `files/settings/controls.json` and survives a restart, and it
+can be flipped at any time — the running shift does not care.
 
 The HUD carries the health, energy and lamp-oil bars, the breath meter (only when his head is under
 water), day, clock and the sky, depth and best dig, cash, the backpack strip, the fog-of-war map and
 the gold prompt, which is a button as well as a label: it names whatever the miner is standing by.
+
+
+## Cave-ins and timber
+
+**What holds a roof up.** Rock arches over a working up to `C.RoofSafeSpan` tiles wide (six). A
+*roof cell* is solid rock with open ground directly underneath it — open air, a pool or the rungs of a
+ladder — and timber is not roof rock: a post carries the ceiling, it is not part of the span. A *span*
+is a row of loose roof cells: the run of them either side of a tile, up to the first wall, the first
+post and the first step in the ceiling. A span wider than `C.RoofSafeSpan` is unstable, and the only
+thing that holds it is a **timber post** in the column under it, within `C.RoofPostReach` rows of the
+ceiling (three — a post standing on the floor of a two or three tile high working reaches the rock
+above it). A post breaks the span in two at its own column, so a working is held by a post every six
+tiles or so (`World/Roofs.cs`).
+
+**When it comes down.** Rock never falls on its own: a roof has to be *undermined* first, which is to
+say the miner digs out (or blows out) the cell the roof was resting on — `BreakCell` and `Explode`
+both hand the cell they have just opened to `DisturbRoof`. The rock directly above that cell is the
+ceiling that has just been loosened; if the span it belongs to is wider than the safe width and no
+post is carrying it, it **creaks** for `C.CaveInWarnTime` seconds (2.4). That is the whole warning:
+the rock trembles harder as its time runs out, dust trickles out of the ceiling, the mine groans
+(`SfxCue.CaveCreak`) and the toast says *The roof is giving way — prop it with timber!* (or *— run!*
+when the pack holds no timber at all). A miner who steps out from under it, or who drives a timber post
+in under the sagging rock — or who simply cuts the sagging rock itself out of the span, which shortens
+it — keeps his roof: the creak stops, the toast says *The timber takes the weight — the roof holds*,
+and nothing falls. The timber that does it is the same **Ceiling Support** the build wheel has always
+carried.
+
+**The fall.** If he does neither, the columns of the span let go `C.CaveInStagger` seconds apart,
+working outwards from the cell that was undermined: the rock drops to the floor of the working and
+lies there as rubble — the same ground it was, so it has to be dug out again — while the rock that
+was above it becomes the new, taller ceiling. Whoever is standing in a column that drops takes
+`C.CaveInDamage` (16) off his health — twice over if he straddles two of them — and is knocked up
+onto the rubble instead of being left standing inside it. A seam (ore, a gem, an artifact) that was
+part of the roof comes down with it and lands as loot on the pile. A span wider than the sag itself
+(a pre-generated cavern roof that a tunnel has just broken into) drops only the
+`C.CaveInReach` tiles (four) either side of the undermined cell: the fall is local to the working.
+
+**What that means underground.** A tunnel driven more than six tiles needs a post; a cavern widened
+past six tiles starts to creak on the next swing; cutting ore out of a ceiling brings the rock over it
+down; a shaft sunk straight down never creaks (its roof is one tile wide), and the floor of a tall
+cavern is safe to dig because it was holding nothing up. The starter cavern's roof is five tiles
+either side of the shaft, so it is stable as it stands and the first creak is one the miner causes
+himself. The stock constants are at the top of `Core/C.cs` (`RoofSafeSpan`, `RoofPostReach`,
+`CaveInReach`, `CaveInWarnTime`, `CaveInStagger`, `CaveInDamage`); a creak belongs to the moment, like
+a boulder's wiggle, and is not written to a save.
+
+The cave-in is new in this build and not yet mirrored into `..\GoldFever`:
+
+| file | purpose |
+| --- | --- |
+| `World/Roofs.cs` | the roof geometry: roof cells, timber support, ceiling over a cell, span of a roof |
+| `Gameplay/Game.CaveIn.cs` | the creak, the fall, the rubble and what it does to the miner |
+| `Audio/SfxCue.cs`, `Audio/SoundBank.cs` | two new cues, `CaveCreak` and `CaveIn`, appended to the bank |
+| `Platform/Haptics.cs` | `HapticCue.CaveIn` — the longest, heaviest buzz short of TNT |
+
+Hooks in the shared files: `Game.Digging.cs` (`BreakCell`) and `Game.Tnt.cs` (`Explode`) report the
+cells they open, `Game.Update.cs` runs `UpdateCaveIns` and `Game.cs` / `Game.Save.cs` clear the creak
+state with the boulder wiggles, `Rendering/WorldArt.cs` shakes the rock that is creaking, and
+`World/Items.cs` spells out the safe width on the Ceiling Support's label. Placing a post needs no new
+hook: it is the same **Ceiling Support** `Game.Actions.TryPlaceTimber` has always placed, and the
+creak is let go of by itself on the frame the rock above it is carried.
 
 
 ## Weather and the day
@@ -192,7 +294,7 @@ adb shell am start -n com.goldfever.mobile/crc642ca597a06981584e.MainActivity
   longer matches the world this build generates: drop those saves (`adb shell pm clear
   com.goldfever.mobile`, or uninstall the app) rather than carry them over.
 * Saves and sound settings live in the app's private storage (`files/GoldFever/saves`,
-  `files/settings/sound.json`), so uninstalling removes them.
+  `files/settings/sound.json`, `files/settings/controls.json`), so uninstalling removes them.
 * A new shift opens with two bread rolls and five ladders in the pack: the first shaft is dug
   straight down, and climbing back out of it should not cost a trip to the trading post.
 * The slots card only offers SAVE while the shift has moved on since its slot was written (something

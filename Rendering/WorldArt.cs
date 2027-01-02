@@ -87,7 +87,12 @@ internal static class WorldArt
                 double bleed = (t == TileType.Ore || t == TileType.Gem || t == TileType.Artifact)
                     ? 1.1
                     : (t == TileType.Timber ? 2.0 : 2.7);
-                dc.DrawImage(s.Bitmap, new Rect(px - bleed, py - bleed, C.TS + bleed * 2, C.TS + bleed * 2));
+                // roof rock that has started to give way trembles, harder the closer it is to letting go
+                double sag = 0;
+                if (game.TryGetCreak(x, y, out double creakLeft))
+                    sag = Math.Sin(time * 54 + x * 2.1 + y * 0.9)
+                        * (1.1 + 1.5 * (1 - C.Clamp(creakLeft / C.CaveInWarnTime, 0.0, 1.0)));
+                dc.DrawImage(s.Bitmap, new Rect(px - bleed, py - bleed + sag, C.TS + bleed * 2, C.TS + bleed * 2));
 
                 if (t == TileType.Artifact)
                 {

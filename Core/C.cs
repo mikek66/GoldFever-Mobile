@@ -113,6 +113,40 @@ public static class C
     public const double BoulderMaxFall = 900;
     public const double CrushSpeed = 90;
 
+    // ---- cave-ins ----
+    /// <summary>
+    /// Widest span of roof rock (in tiles) that arches over open ground without a timber post under
+    /// it. A working wider than this — a tunnel driven more than this many tiles, a cavern widened
+    /// past it — starts to creak as soon as its ceiling is undermined, and comes down
+    /// <see cref="CaveInWarnTime"/> seconds later.
+    /// </summary>
+    public const int RoofSafeSpan = 6;
+    /// <summary>
+    /// How far below a roof a timber post still carries it, in rows: a post standing on the floor of
+    /// a two or three tile high working reaches the rock above it and takes the weight.
+    /// </summary>
+    public const int RoofPostReach = 3;
+    /// <summary>
+    /// Tiles either side of the undermined cell that come down with it. A span wider than this
+    /// (a cavern roof that a tunnel has just broken into) sags where it was undermined rather than
+    /// dropping its whole length on the miner's head.
+    /// </summary>
+    public const int CaveInReach = 4;
+    /// <summary>Seconds a creaking roof holds before the rock lets go: time to prop it or to run.</summary>
+    public const double CaveInWarnTime = 2.4;
+    /// <summary>
+    /// Seconds between neighbouring columns letting go, so the fall ripples out from the cell that
+    /// was undermined instead of snapping the whole span off at once.
+    /// </summary>
+    public const double CaveInStagger = 0.045;
+    /// <summary>Seconds between a failing roof's creaks, and between the trickles of dust it drops.</summary>
+    public const double CaveInCreakInterval = 0.7;
+    public const double CaveInDustInterval = 0.16;
+    /// <summary>How much of the miner one falling column of roof rock takes off him.</summary>
+    public const double CaveInDamage = 16;
+    /// <summary>Shortest gap between two collapse sounds, so a whole span coming down is one roar.</summary>
+    public const double CaveInSoundGap = 0.55;
+
     // ---- camera ----
     public const double VisibleTilesY = 16.5;
 

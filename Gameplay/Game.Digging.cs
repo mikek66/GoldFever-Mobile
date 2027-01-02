@@ -200,6 +200,8 @@ public sealed partial class Game
         World.SetCell(x, y, TileType.Air, cell.Variant);
         SpawnBurst(x, y, type, loot ? 14 : 10);
         PlaySound(BreakCue(type), 0.85 * (0.4 + 0.6 * GainAt((x + 0.5) * C.TS, (y + 0.5) * C.TS)), Scatter(2.0));
+        // whatever was resting on this cell is hanging in the air now
+        DisturbRoof(x, y);
     }
 
     /// <summary>What a cell sounds like when it finally gives way: soil collapses, timber cracks, a gem shatters.</summary>

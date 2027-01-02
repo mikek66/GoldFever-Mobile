@@ -160,15 +160,30 @@ public sealed partial class GoldFeverGame
     /// The thumb buttons: DIG is the big one, JUMP and the hold-to-use item wheel (its action is
     /// still <c>"@build"</c>, only the label reads USE). There is no EAT button — a bread roll is a
     /// slot on that wheel, and reaching for the shelter or the trading post is the gold prompt's job.
+    /// The cluster lives in the corner the stick is not in: bottom-right for a right-handed player,
+    /// mirrored into the bottom-left for a left-handed one, so DIG stays under the thumb that is not
+    /// steering the miner.
     /// </summary>
     private void DrawActionButtons(DrawingContext dc)
     {
         double u = U;
-        double right = Width - 20 * u, bottom = Height - 20 * u;
+        double bottom = Height - 20 * u;
 
-        Rect dig = new(right - 106 * u, bottom - 106 * u, 106 * u, 106 * u);
-        Rect jump = new(dig.X - 12 * u - 80 * u, bottom - 88 * u, 80 * u, 88 * u);
-        Rect use = new(dig.X, dig.Y - 12 * u - 60 * u, 106 * u, 60 * u);   // the item wheel
+        Rect dig, jump, use;
+        if (LeftHanded)
+        {
+            double left = 20 * u;
+            dig = new(left, bottom - 106 * u, 106 * u, 106 * u);
+            jump = new(dig.Right + 12 * u, bottom - 88 * u, 80 * u, 88 * u);
+            use = new(dig.X, dig.Y - 12 * u - 60 * u, 106 * u, 60 * u);
+        }
+        else
+        {
+            double right = Width - 20 * u;
+            dig = new(right - 106 * u, bottom - 106 * u, 106 * u, 106 * u);
+            jump = new(dig.X - 12 * u - 80 * u, bottom - 88 * u, 80 * u, 88 * u);
+            use = new(dig.X, dig.Y - 12 * u - 60 * u, 106 * u, 60 * u);
+        }
 
         // DIG: the biggest target on the screen, and the one that is held
         bool digging = Input.VDigHeld;

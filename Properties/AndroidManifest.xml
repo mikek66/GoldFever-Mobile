@@ -3,6 +3,10 @@
   <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
   <uses-feature android:glEsVersion="0x00020000" android:required="false" />
 
+  <!-- the vibration motor: boulders coming down, the pick ringing off a hard boulder, a long fall
+       ending and a stick of TNT are felt as well as heard (see Platform/Haptics.cs) -->
+  <uses-permission android:name="android.permission.VIBRATE" />
+
   <application android:label="Gold Fever"
                android:icon="@mipmap/ic_launcher"
                android:theme="@style/GoldFeverTheme"

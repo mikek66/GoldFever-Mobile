@@ -51,6 +51,7 @@ public sealed partial class Game
         UpdateWeather(dt);
         UpdateWater(dt);
         UpdateBoulders(dt);
+        UpdateCaveIns(dt);
         UpdateLadders(dt);
         UpdateDrops(dt);
         UpdateTnt(dt);

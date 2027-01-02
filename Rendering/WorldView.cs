@@ -30,6 +30,7 @@ public sealed partial class WorldView
 
     private Point _joyPointer;
     private bool _joyDragging;
+    private bool _leftHanded;
 
     public WorldView(Game game)
     {
@@ -39,6 +40,23 @@ public sealed partial class WorldView
 
     /// <summary>Collects the on-screen controls; set by the host.</summary>
     public TouchInput? Input { get; set; }
+
+    /// <summary>
+    /// True while the thumb controls are laid out for a left-handed player: the stick moves to the
+    /// bottom-right corner, and the host mirrors its DIG / JUMP / USE cluster to the bottom-left so
+    /// the pick stays under the thumb that is not steering. The stick is let go of as it moves,
+    /// because its rest position has just left the finger that was holding it.
+    /// </summary>
+    public bool LeftHanded
+    {
+        get => _leftHanded;
+        set
+        {
+            if (_leftHanded == value) return;
+            _leftHanded = value;
+            JoystickUp();
+        }
+    }
 
     public double Zoom { get; private set; } = 1;
     public double ViewW { get; private set; }
@@ -91,10 +109,19 @@ public sealed partial class WorldView
 
     /// <summary>
     /// Centre of the thumbstick: bottom-left, but clear of the screen edges — the bottom strip and
-    /// the left edge belong to the system's gesture navigation, so the stick sits inside them.
+    /// the left edge belong to the system's gesture navigation, so the stick sits inside them. A
+    /// left-handed player gets the same spot mirrored into the bottom-right corner, the same
+    /// clearances in from the right edge.
     /// </summary>
-    public Point JoystickCenter => new(JoystickRadius + 56 * UiScale,
-        Math.Max(JoystickRadius + 56 * UiScale, ActualHeight - JoystickRadius - 58 * UiScale));
+    public Point JoystickCenter
+    {
+        get
+        {
+            double x = JoystickRadius + 56 * UiScale;
+            double y = Math.Max(JoystickRadius + 56 * UiScale, ActualHeight - JoystickRadius - 58 * UiScale);
+            return new Point(_leftHanded ? ActualWidth - x : x, y);
+        }
+    }
 
     public bool JoystickDragging => _joyDragging;
 

@@ -65,6 +65,8 @@ public static class SoundBank
             SfxCue.GemBreak => GemBreak(),
             SfxCue.Oil => Oil(),
             SfxCue.Thunder => Thunder(),
+            SfxCue.CaveCreak => CaveCreak(),
+            SfxCue.CaveIn => CaveIn(),
             _ => UiClick(),
         };
         Finish(data);
@@ -775,6 +777,56 @@ public static class SoundBank
             double swell = 0.72 + 0.28 * Math.Sin(2 * Math.PI * (4.5 - 3.0 * u) * t);
             double roll = body * Math.Exp(-t * 1.6) * swell * 3.6;
             b[i] = (float)((crack + roll) * attack);
+        }
+        return b;
+    }
+
+    /// <summary>
+    /// Roof rock shifting overhead: a low groan that slides down as the ceiling settles, dragged out by
+    /// a slow judder and a rasp of grit. It reads as weight rather than as an impact — the impact is
+    /// <see cref="CaveIn"/>.
+    /// </summary>
+    private static float[] CaveCreak()
+    {
+        float[] b = Buffer(0.9);
+        Random rng = Noise(SfxCue.CaveCreak);
+        double lp = 0, lp2 = 0, phase = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double swell = Math.Min(1, t / 0.05) * Math.Exp(-t * 2.2);
+            // the groan sags in pitch as the rock gives
+            phase += 2 * Math.PI * (76 - 28 * u) / SampleRate;
+            double groan = Math.Sin(phase) * 0.5 + Math.Sin(phase * 1.5 + 0.7) * 0.22;
+            double grit = LowPass(LowPass(WhiteNoise(rng), ref lp, 340 - 200 * u), ref lp2, 170) * 3.4;
+            double judder = 0.62 + 0.38 * Math.Sin(2 * Math.PI * 9.5 * t);   // stone dragging on stone
+            b[i] = (float)((groan + grit) * swell * judder);
+        }
+        return b;
+    }
+
+    /// <summary>
+    /// A roof coming down: one heavy crunch as the slab lets go, the low body of the fall under it, and
+    /// gravel pattering out of the dust after it.
+    /// </summary>
+    private static float[] CaveIn()
+    {
+        float[] b = Buffer(1.05);
+        Random rng = Noise(SfxCue.CaveIn);
+        double lp = 0, lp2 = 0, hp = 0, chips = 0;
+        for (int i = 0; i < b.Length; i++)
+        {
+            double t = (double)i / SampleRate;
+            double u = (double)i / b.Length;
+            double attack = Math.Min(1, t / 0.008);
+            double thud = Math.Sin(2 * Math.PI * (88 - 54 * u) * t) * Math.Exp(-t * 9) * 0.85;
+            double body = LowPass(LowPass(WhiteNoise(rng), ref lp, 1500 - 1000 * u), ref lp2, 240) * Math.Exp(-t * 4.0) * 3.2;
+            // chips: the high scatter of small stones coming down after the slab, thinning out
+            if (rng.NextDouble() < 0.02) chips = 1;
+            chips *= 0.985;
+            double gravel = HighPass(WhiteNoise(rng), ref hp, 1500) * chips * Math.Exp(-t * 2.4) * 0.6;
+            b[i] = (float)((thud + body + gravel) * attack);
         }
         return b;
     }

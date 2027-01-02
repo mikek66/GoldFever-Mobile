@@ -125,6 +125,7 @@ public sealed partial class Game
         Floaters.Clear();
         Boulders.Clear();
         _wiggle.Clear();
+        ClearCaveIns();
         Interact = InteractKind.None;
         Miner.PlaceAt((C.ShelterCol + 0.5) * C.TS, C.SurfaceRow * C.TS);
         Miner.Facing = 1;
